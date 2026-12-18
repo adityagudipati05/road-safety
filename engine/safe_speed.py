@@ -1,0 +1,128 @@
+"""Safe speed physics & IRC-inspired rule engine for curves and straights."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Dict
+
+import yaml
+
+from engine.utils import as_bool, as_float
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG_PATH = ROOT / "config" / "safespeed.yaml"
+
+
+_SAFESPEED_CFG_CACHE: Dict[str, Any] | None = None
+
+
+def load_safespeed_config() -> Dict[str, Any]:
+    global _SAFESPEED_CFG_CACHE
+    if _SAFESPEED_CFG_CACHE is None:
+        with open(CFG_PATH, "r", encoding="utf-8") as f:
+            _SAFESPEED_CFG_CACHE = yaml.safe_load(f)
+    return _SAFESPEED_CFG_CACHE
+
+
+def _floor_to_5(val: float) -> int:
+    return int(math.floor(val / 5.0) * 5)
+
+
+def compute_curve_safe_speed_raw(radius_m: float, superelevation_pct: float, side_friction: float) -> float:
+    """Exact formula V_safe = sqrt(127 * R * (e + f)) in km/h."""
+    r = max(float(radius_m), 15.0)
+    e = max(0.0, min(float(superelevation_pct), 10.0)) / 100.0
+    f = max(0.05, float(side_friction))
+    return math.sqrt(127.0 * r * (e + f))
+
+
+def compute_safe_speed_profile(
+    stretch: Dict[str, Any],
+    mode: str = "dry",
+    vehicle: str = "car",
+    night: bool = False,
+    cfg: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
+    """Compute safe speeds, violations, and tagged parameters for a stretch."""
+    cfg = cfg or load_safespeed_config()
+    mode_norm = "wet" if mode in ("monsoon", "wet", "rain") else "dry"
+    veh_cfg = cfg["vehicles"].get(vehicle, cfg["vehicles"]["car"])
+
+    posted = as_float(stretch.get("posted_speed_limit_kmh"), 60.0)
+    is_curve = as_bool(stretch.get("is_curve"), False)
+    radius = stretch.get("min_curve_radius_m")
+    if radius is not None and not (isinstance(radius, float) and math.isnan(radius)):
+        radius_val = float(radius)
+        if radius_val < float(cfg["curve_radius_threshold_m"]):
+            is_curve = True
+    else:
+        radius_val = 250.0 if is_curve else 1500.0
+
+    e_pct = stretch.get("superelevation_pct")
+    e_val = float(e_pct) if (e_pct is not None and not (isinstance(e_pct, float) and math.isnan(e_pct))) else (5.0 if is_curve else 2.5)
+    grad = stretch.get("max_gradient_pct")
+    grad_val = float(grad) if (grad is not None and not (isinstance(grad, float) and math.isnan(grad))) else 1.5
+    village = as_bool(stretch.get("village_crossing"), False)
+
+    base_f = float(cfg["friction"][mode_norm])
+    veh_f = base_f * float(veh_cfg["friction_multiplier"])
+
+    adj = cfg["adjustments_kmh"]
+    night_penalty = int(adj["night_visibility_penalty"]) if night else 0
+    min_speed = int(adj["min_safe_speed_kmh"])
+    veh_cap = int(veh_cfg["speed_cap_kmh"])
+
+    # Straight/segment safe speed
+    straight_v = min(posted, float(veh_cap))
+    if mode_norm == "wet":
+        straight_v -= float(adj["rain_straight_penalty"])
+    if grad_val >= float(adj["steep_gradient_threshold_pct"]):
+        straight_v -= float(adj["steep_gradient_penalty"])
+    if village:
+        straight_v = min(straight_v, float(adj["village_crossing_cap"]))
+    straight_v -= night_penalty
+    straight_safe_kmh = max(min_speed, _floor_to_5(straight_v))
+
+    # Curve safe speed (dry car reference + scenario/vehicle)
+    dry_curve_raw = compute_curve_safe_speed_raw(radius_val, e_val, float(cfg["friction"]["dry"]))
+    scen_curve_raw = compute_curve_safe_speed_raw(radius_val, e_val, veh_f)
+    curve_v = min(scen_curve_raw, float(veh_cap)) - night_penalty
+    if grad_val >= float(adj["steep_gradient_threshold_pct"]):
+        curve_v -= 5.0
+    curve_safe_kmh = max(min_speed, _floor_to_5(curve_v))
+
+    active_safe_kmh = min(straight_safe_kmh, curve_safe_kmh) if is_curve else straight_safe_kmh
+    violation = bool(is_curve and posted > curve_safe_kmh)
+    exceedance_kmh = max(0.0, round(posted - curve_safe_kmh, 1)) if is_curve else 0.0
+
+    # Compare dry car formula to dataset safe_speed_dry_kmh if present
+    ds_safe = stretch.get("safe_speed_dry_kmh")
+    ds_safe_val = float(ds_safe) if (ds_safe is not None and not (isinstance(ds_safe, float) and math.isnan(ds_safe))) else None
+
+    return {
+        "mode": mode_norm,
+        "vehicle": vehicle,
+        "vehicle_label": veh_cfg["label"],
+        "night": night,
+        "is_curve": is_curve,
+        "posted_speed_limit_kmh": int(round(posted)),
+        "curve_radius_m": round(radius_val, 1),
+        "superelevation_pct": round(e_val, 1),
+        "side_friction_used": round(veh_f, 3),
+        "curve_safe_speed_dry_raw_kmh": round(dry_curve_raw, 1),
+        "dataset_safe_speed_dry_kmh": round(ds_safe_val, 1) if ds_safe_val is not None else None,
+        "curve_safe_speed_kmh": curve_safe_kmh,
+        "straight_safe_speed_kmh": straight_safe_kmh,
+        "recommended_safe_speed_kmh": active_safe_kmh,
+        "safe_speed_violation": violation,
+        "exceedance_kmh": exceedance_kmh,
+        "rollover_risk_note": veh_cfg["rollover_risk_note"],
+        "tags": {
+            "posted_speed_limit_kmh": "Measured",
+            "curve_radius_m": "Measured" if stretch.get("min_curve_radius_m") is not None else "Assumed",
+            "superelevation_pct": "Assumed",
+            "side_friction_used": "Assumed",
+            "recommended_safe_speed_kmh": "Calculated" if (mode_norm == "dry" and vehicle == "car" and not night and is_curve) else "Assumed",
+        },
+    }

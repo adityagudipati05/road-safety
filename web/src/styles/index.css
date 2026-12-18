@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0A0A0A;
+  color: #E6E8EB;
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+}
+
+.caption-hand {
+  font-family: 'Kalam', 'Outfit', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #D1D5DB;
+}
+
+/* Accessible visible focus rings */
+:focus-visible {
+  outline: 2px solid #E8B923;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

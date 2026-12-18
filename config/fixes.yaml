@@ -1,0 +1,257 @@
+# Assumed treatment catalogue, unit costs (INR), and target crash reduction factors.
+# Non-negotiable rule: these effect sizes are ASSUMPTIONS, not learned model outputs.
+# Replace unit costs with state PWD Schedule of Rates (SOR) / supplier quotes,
+# and replace effect sizes with published studies (IRC / iRAP / MoRTH).
+
+version: 1
+default_tag: Assumed
+default_source: "assumed – replace with published study / PWD SOR"
+
+fixes:
+  - id: speed_signs_and_curve_warning
+    name: "Speed Limit & Curve Warning Signage"
+    short_name: "Signs & Warnings"
+    unit: "per stretch"
+    unit_cost_inr: 25000
+    cost_basis: "fixed_per_stretch"
+    crash_reduction_pct: 0.05
+    targets: "all_crashes"
+    already_flag: "has_speed_signs"
+    applicable_if:
+      always: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Matches synthetic generator assumption (-5% all crashes); verify against MoRTH/IRC:67 signage studies."
+
+  - id: reflective_studs
+    name: "Reflective Road Studs (RPMs)"
+    short_name: "Reflective Studs"
+    unit: "per stud (+10% install)"
+    unit_cost_inr: 250
+    installation_pct: 0.10
+    cost_basis: "stud_planner_reflective"
+    crash_reduction_pct: 0.08
+    targets: "night_crashes"
+    already_flag: "has_solar_studs"
+    excludes: ["solar_studs", "fog_dust_active_studs_and_close_chevrons"]
+    applicable_if:
+      min_night_share: 0.15
+      unlit_or_curve: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Reflective RPM placeholder ₹250/unit; conservative lower night reduction than active solar studs."
+
+  - id: solar_studs
+    name: "Solar LED Road Studs (IRC:35 spacing)"
+    short_name: "Solar Studs"
+    unit: "per stud (+10% install)"
+    unit_cost_inr: 500
+    installation_pct: 0.10
+    cost_basis: "stud_planner_solar"
+    crash_reduction_pct: 0.12
+    targets: "night_crashes"
+    already_flag: "has_solar_studs"
+    excludes: ["reflective_studs"]
+    applicable_if:
+      unlit_or_curve_or_night: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Matches synthetic generator assumption (-12% night crashes); round IndiaMART placeholder ₹500/stud."
+
+  - id: chevrons
+    name: "Curve Chevron Alignment Markers"
+    short_name: "Chevrons"
+    unit: "per curve stretch"
+    unit_cost_inr: 45000
+    cost_basis: "per_curve_km_scaled"
+    crash_reduction_pct: 0.25
+    targets: "night_crashes_curve"
+    already_flag: "has_chevrons"
+    applicable_if:
+      is_curve: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Matches synthetic generator assumption (-25% night crashes on curves); outer-bend placement per IRC:67."
+
+  - id: rumble_strips
+    name: "Transverse Bar Markings / Rumble Strips"
+    short_name: "Rumble Strips"
+    unit: "per approach set"
+    unit_cost_inr: 35000
+    cost_basis: "per_approach_set"
+    crash_reduction_pct: 0.08
+    targets: "all_crashes"
+    already_flag: "has_rumble_strips"
+    applicable_if:
+      curve_or_junction_or_village: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Matches synthetic generator assumption (-8% all crashes); placed before curves, junctions, and village crossings."
+
+  - id: speed_step_ladder
+    name: "Speed-Step Transition Zone (Signs + Rumble + 6m Studs)"
+    short_name: "Speed-Step Ladder"
+    unit: "per curve transition"
+    unit_cost_inr: 65000
+    cost_basis: "decel_ladder"
+    crash_reduction_pct: 0.18
+    targets: "overspeed_crashes_curve"
+    already_flag: null
+    applicable_if:
+      is_curve: true
+      min_speed_drop_kmh: 15
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Stepped 15-20 km/h speed reduction cues derived from comfortable decel kinematics (a=1.2 m/s^2 dry)."
+
+  - id: village_crossing_calming
+    name: "Village Crossing Calming (Markings, Humps, School/Market Signs)"
+    short_name: "Village Calming"
+    unit: "per village zone"
+    unit_cost_inr: 95000
+    cost_basis: "fixed_per_stretch"
+    crash_reduction_pct: 0.22
+    targets: "vru_crashes"
+    already_flag: null
+    applicable_if:
+      village_crossing: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Targets pedestrian & two-wheeler crashes at village/school/market crossings."
+
+  - id: junction_improvement
+    name: "Rural Junction Channelization, Signage & Markings"
+    short_name: "Junction Upgrade"
+    unit: "per junction"
+    unit_cost_inr: 60000
+    cost_basis: "per_junction"
+    crash_reduction_pct: 0.15
+    targets: "all_crashes"
+    already_flag: null
+    applicable_if:
+      min_junctions: 1
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Warning signs, stop lines, and minor channelization at rural road junctions."
+
+  - id: fog_dust_active_studs_and_close_chevrons
+    name: "Fog/Dust Corridor Active Solar Studs & Close Chevrons"
+    short_name: "Fog/Dust Pack"
+    unit: "per km"
+    unit_cost_inr: 180000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.24
+    targets: "fog_dust_crashes"
+    already_flag: null
+    applicable_if:
+      fog_dust_corridor: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Upgrades to active solar LED studs and closer fog-zone chevron delineation."
+
+  - id: anti_glare_screen_and_edge_delineators
+    name: "Anti-Glare Screens, Edge Delineators & Staggered Studs"
+    short_name: "Glare & Blind-Crest"
+    unit: "per km"
+    unit_cost_inr: 120000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.16
+    targets: "night_crashes"
+    already_flag: null
+    applicable_if:
+      blind_crest: true
+      not_four_lane_divided: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Edge delineators and staggered studs for undivided blind-crest glare zones; median anti-glare screens only where median feasible."
+
+  - id: high_friction_surfacing
+    name: "High-Friction Surface Treatment (HFST) / Micro-Surfacing"
+    short_name: "HFST / Micro-Surface"
+    unit: "per km (curve zone)"
+    unit_cost_inr: 320000
+    cost_basis: "per_km_capped"
+    crash_reduction_pct: 0.28
+    targets: "wet_crashes_curve"
+    already_flag: "is_hfst_surface"
+    applicable_if:
+      curve_or_wet_prone: true
+    priority_cost_tier: 3
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Pre-monsoon skid-resistance upgrade for wet/hydroplaning curves; cost placeholder."
+
+  - id: drainage_improvement
+    name: "Side Drain Clearing & Shoulder Cross-Slope Correction"
+    short_name: "Drainage Fix"
+    unit: "per km"
+    unit_cost_inr: 220000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.14
+    targets: "wet_crashes"
+    already_flag: null
+    applicable_if:
+      drainage_poor: true
+    priority_cost_tier: 3
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Reduces standing water and hydroplaning risk on poor-drainage stretches."
+
+  - id: street_lighting_village
+    name: "Solar LED Street Lighting (Village / Junction Zone)"
+    short_name: "Street Lighting"
+    unit: "per km (spot-lit zone)"
+    unit_cost_inr: 350000
+    cost_basis: "per_km_capped"
+    crash_reduction_pct: 0.22
+    targets: "night_crashes"
+    already_flag: "street_lit"
+    applicable_if:
+      unlit: true
+      village_or_high_night: true
+    priority_cost_tier: 3
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Spot solar street lighting at unlit village crossings and high-night-crash zones."
+
+  - id: shoulder_paving
+    name: "Paved Earthen Shoulder Widening (1.5 m)"
+    short_name: "Shoulder Paving"
+    unit: "per km"
+    unit_cost_inr: 450000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.18
+    targets: "vru_crashes"
+    already_flag: "shoulder_paved"
+    applicable_if:
+      unpaved_shoulder: true
+    priority_cost_tier: 4
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Separates two-wheelers, pedestrians, and tractors from high-speed carriageway."
+
+  - id: median_or_guardrail
+    name: "W-Beam Crash Barrier / Raised Median Guardrail"
+    short_name: "Guardrail / Barrier"
+    unit: "per km"
+    unit_cost_inr: 650000
+    cost_basis: "per_km_capped"
+    crash_reduction_pct: 0.20
+    targets: "fatal_serious_curve"
+    already_flag: null
+    applicable_if:
+      sharp_curve_or_hilly: true
+    priority_cost_tier: 4
+    tag: Assumed
+    source: "assumed – replace with published study / PWD SOR"
+    evidence_note: "Run-off-road protection on sharp hilly curves; higher capital cost."

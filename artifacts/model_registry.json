@@ -1,0 +1,7 @@
+{
+  "model_version": "v1.0-seed2026",
+  "last_retrained_utc": "2026-12-18T10:32:57.731125+00:00",
+  "data_through_year": 2024,
+  "champion_model": "XGBoost",
+  "headline_model": "Hybrid NN+L2"
+}

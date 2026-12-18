@@ -1,0 +1,17 @@
+{
+  "village_peak_windows": [
+    {
+      "label": "Morning School & Market Peak",
+      "start_hour": 8,
+      "end_hour": 10,
+      "suggested_speed_kmh": 35
+    },
+    {
+      "label": "Afternoon School Dispersal & Market Peak",
+      "start_hour": 15,
+      "end_hour": 18,
+      "suggested_speed_kmh": 35
+    }
+  ],
+  "notes": "Editable local schedule for school holidays, weekly haat/market days, and seasonal timings."
+}

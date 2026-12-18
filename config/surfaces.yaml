@@ -1,0 +1,47 @@
+# Deterministic rule-table configuration for pavement surface selection.
+# Rules decide; an optional LLM only phrases the explanation from the rules fired.
+# Output is decision support for an engineer, NOT a pavement design.
+
+version: 1
+disclaimer: "Decision support for an engineer, not a pavement design. Verify against IRC:37 (bitumen), IRC:58 (concrete), and local PWD SOR."
+
+thresholds:
+  high_heavy_share: 0.25
+  high_aadt: 6000
+  heavy_rainfall_mm: 1000
+  very_heavy_rainfall_mm: 1300
+  low_speed_village_kmh: 50
+  tight_budget_max_aadt: 3500
+  high_wet_share: 0.20
+
+surfaces:
+  - id: concrete
+    name: "Cement Concrete (PQC / White-Topping)"
+    irc_reference: "IRC:58 (reference label only)"
+    relative_capex: "High"
+    design_life_note: "Long service life under heavy axle loads and waterlogging"
+    tag: Suggested
+  - id: high_friction_surfacing
+    name: "High-Friction Surface Treatment (HFST) / Micro-Surfacing"
+    irc_reference: "IRC:SP:100 / Micro-surfacing practice (reference label only)"
+    relative_capex: "Medium"
+    design_life_note: "Targeted skid-resistance restoration on wet/steep curves"
+    tag: Suggested
+  - id: bitumen
+    name: "Dense Bituminous Macadam / Bituminous Concrete"
+    irc_reference: "IRC:37 (reference label only)"
+    relative_capex: "Moderate"
+    design_life_note: "Standard flexible pavement; economical upfront, needs drainage upkeep"
+    tag: Suggested
+  - id: plastic_modified_bitumen
+    name: "Plastic-Modified Bitumen"
+    irc_reference: "IRC:SP:98 (reference label only)"
+    relative_capex: "Moderate"
+    design_life_note: "Hot climates & waste-plastic reuse; durability claims need local field evidence"
+    tag: Assumed
+  - id: paver_block
+    name: "Interlocking Concrete Paver Blocks"
+    irc_reference: "IRC:SP:63 (reference label only)"
+    relative_capex: "Low-Medium"
+    design_life_note: "Village low-speed streets only; NEVER recommended on highways (NH/SH)"
+    tag: Suggested

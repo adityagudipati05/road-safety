@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+web/node_modules/
+web/dist/
+artifacts/*.joblib
+artifacts/*.pt
+artifacts/*.parquet
+artifacts/v*/
+!artifacts/metrics.json
+!artifacts/model_comparison.csv
+!artifacts/data_quality_report.md
+!artifacts/training_curve.json
+!artifacts/shap_global.json
+!artifacts/nn_search.csv
+.env

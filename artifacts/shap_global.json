@@ -1,0 +1,197 @@
+{
+  "sample_size": 1000,
+  "top_features": [
+    {
+      "feature": "crashes_prev_3y",
+      "label": "Crashes in prior 3 years",
+      "group": "Crash History",
+      "mean_abs_shap": 0.1076
+    },
+    {
+      "feature": "crashes_total",
+      "label": "Total crashes (this year)",
+      "group": "Crash History",
+      "mean_abs_shap": 0.03369
+    },
+    {
+      "feature": "aadt_log1p",
+      "label": "Traffic volume (log AADT)",
+      "group": "Traffic Mix & VRU",
+      "mean_abs_shap": 0.02961
+    },
+    {
+      "feature": "length_km",
+      "label": "Stretch length (km)",
+      "group": "Geometry & Curvature",
+      "mean_abs_shap": 0.01928
+    },
+    {
+      "feature": "v85_speed_kmh",
+      "label": "Observed 85th-pct speed (km/h)",
+      "group": "Speed",
+      "mean_abs_shap": 0.01702
+    },
+    {
+      "feature": "crash_density",
+      "label": "Crash density per km",
+      "group": "Crash History",
+      "mean_abs_shap": 0.01505
+    },
+    {
+      "feature": "fatal_serious_prev_3y",
+      "label": "Fatal/serious crashes in prior 3 years",
+      "group": "Crash History",
+      "mean_abs_shap": 0.01001
+    },
+    {
+      "feature": "posted_speed_limit_kmh",
+      "label": "Posted speed limit (km/h)",
+      "group": "Speed",
+      "mean_abs_shap": 0.00761
+    },
+    {
+      "feature": "road_class_NH",
+      "label": "Road Class: NH",
+      "group": "Roadway & Context",
+      "mean_abs_shap": 0.00499
+    },
+    {
+      "feature": "min_curve_radius_m",
+      "label": "Minimum curve radius (m)",
+      "group": "Geometry & Curvature",
+      "mean_abs_shap": 0.00408
+    },
+    {
+      "feature": "road_class_DR",
+      "label": "Road Class: DR",
+      "group": "Roadway & Context",
+      "mean_abs_shap": 0.0034
+    },
+    {
+      "feature": "overspeed_crashes",
+      "label": "Over-speeding crashes",
+      "group": "Speed",
+      "mean_abs_shap": 0.00264
+    },
+    {
+      "feature": "junction_count",
+      "label": "Junction count",
+      "group": "Roadside & Village",
+      "mean_abs_shap": 0.00176
+    },
+    {
+      "feature": "v85_speed_kmh_missing",
+      "label": "Observed 85th-pct speed (km/h) (missing flag)",
+      "group": "Data Missingness",
+      "mean_abs_shap": 0.00172
+    },
+    {
+      "feature": "superelevation_pct",
+      "label": "Superelevation (%)",
+      "group": "Geometry & Curvature",
+      "mean_abs_shap": 0.00169
+    },
+    {
+      "feature": "crashes_per_exposure",
+      "label": "Crashes per 1,000 veh-km",
+      "group": "Crash History",
+      "mean_abs_shap": 0.00162
+    },
+    {
+      "feature": "night_crashes",
+      "label": "Night crashes (this year)",
+      "group": "Night & Visibility",
+      "mean_abs_shap": 0.00147
+    },
+    {
+      "feature": "terrain_rolling",
+      "label": "Terrain: rolling",
+      "group": "Roadway & Context",
+      "mean_abs_shap": 0.00122
+    },
+    {
+      "feature": "serious_crashes",
+      "label": "Serious crashes (this year)",
+      "group": "Crash History",
+      "mean_abs_shap": 0.0012
+    },
+    {
+      "feature": "wet_crashes",
+      "label": "Wet-road crashes (this year)",
+      "group": "Surface & Rain",
+      "mean_abs_shap": 0.00117
+    },
+    {
+      "feature": "two_wheeler_share_crashes",
+      "label": "Two-wheeler crash share",
+      "group": "Traffic Mix & VRU",
+      "mean_abs_shap": 0.00115
+    },
+    {
+      "feature": "heavy_vehicle_share",
+      "label": "Heavy vehicle traffic share",
+      "group": "Traffic Mix & VRU",
+      "mean_abs_shap": 0.00105
+    },
+    {
+      "feature": "surface_age_years",
+      "label": "Surface age (years)",
+      "group": "Surface & Rain",
+      "mean_abs_shap": 0.00104
+    },
+    {
+      "feature": "surface_condition_poor",
+      "label": "Surface Condition: poor",
+      "group": "Surface & Rain",
+      "mean_abs_shap": 0.00104
+    },
+    {
+      "feature": "shoulder_width_m",
+      "label": "Shoulder width (m)",
+      "group": "Roadside & Village",
+      "mean_abs_shap": 0.00084
+    }
+  ],
+  "by_group": [
+    {
+      "group": "Crash History",
+      "mean_abs_shap": 0.17209
+    },
+    {
+      "group": "Traffic Mix & VRU",
+      "mean_abs_shap": 0.03629
+    },
+    {
+      "group": "Speed",
+      "mean_abs_shap": 0.02945
+    },
+    {
+      "group": "Geometry & Curvature",
+      "mean_abs_shap": 0.02634
+    },
+    {
+      "group": "Roadway & Context",
+      "mean_abs_shap": 0.01571
+    },
+    {
+      "group": "Surface & Rain",
+      "mean_abs_shap": 0.00714
+    },
+    {
+      "group": "Roadside & Village",
+      "mean_abs_shap": 0.00452
+    },
+    {
+      "group": "Night & Visibility",
+      "mean_abs_shap": 0.00406
+    },
+    {
+      "group": "Data Missingness",
+      "mean_abs_shap": 0.00242
+    },
+    {
+      "group": "Treatments Present",
+      "mean_abs_shap": 0.00098
+    }
+  ]
+}

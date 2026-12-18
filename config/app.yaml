@@ -1,0 +1,77 @@
+# Application-wide thresholds, model settings, and domain parameters.
+
+version: 1
+seed: 2026
+as_of_year: 2024
+prediction_target_year: 2025
+
+data_files:
+  stretch_year_csv: "data_raw/stretch_year_dataset.csv"
+  crash_records_csv: "data_raw/crash_records.csv"
+
+time_split:
+  train_years: [2016, 2017, 2018, 2019, 2020, 2021]
+  val_years: [2022]
+  test_years: [2023, 2024]
+
+thresholds:
+  curve_radius_m: 500
+  high_risk_score: 80
+  top_decile_percentile: 90
+  monsoon_rank_jump: 200
+  min_history_years_high_conf: 3
+
+vru_weights:
+  two_wheeler_share: 22.0
+  pedestrian_crash_rate: 20.0
+  village_crossing: 16.0
+  school_or_market_nearby: 12.0
+  unlit: 10.0
+  unpaved_shoulder: 10.0
+  slow_vehicle_share: 5.0
+  junction_density: 3.0
+  speed_factor: 2.0
+
+irc64_tiers:
+  single:
+    standard_width_m: 3.75
+    label: "Single Lane (3.75 m)"
+  intermediate:
+    standard_width_m: 5.5
+    label: "Intermediate Lane (5.5 m)"
+  two_lane:
+    standard_width_m: 7.0
+    label: "Two Lane (7.0 m)"
+  four_lane_divided:
+    standard_width_m: 14.0
+    label: "Four Lane Divided (14.0 m)"
+
+village_peak_windows:
+  - label: "Morning School & Market Peak"
+    start_hour: 8
+    end_hour: 10
+    suggested_speed_kmh: 35
+  - label: "Afternoon School Dispersal & Market Peak"
+    start_hour: 15
+    end_hour: 18
+    suggested_speed_kmh: 35
+
+monsoon:
+  wet_friction: 0.10
+  decel_mps2: 0.8
+  rainfall_norm_mm: 1200.0
+  wet_share_multiplier: 0.45
+  drainage_poor_multiplier: 0.25
+  curve_wet_multiplier: 0.20
+
+llm:
+  enabled: true
+  provider: "groq"
+  model_name: "openai/gpt-oss-20b"
+  fallback_model_name: "openai/gpt-oss-120b"
+  api_key_env: "GROQ_API_KEY"
+  endpoint: "https://api.groq.com/openai/v1/chat/completions"
+  timeout_s: 8.0
+  temperature: 0.1
+  strict_number_verification: true
+  note: "Rules and formulas decide first. Groq LLM only phrases verified explanations from structured inputs, with deterministic template fallback when offline or if number validation fails."

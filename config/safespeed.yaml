@@ -1,0 +1,73 @@
+# Engineering physics and IRC-inspired assumptions for safe speeds,
+# deceleration ladders, and night-visibility stud planning.
+# Every parameter is tagged Assumed unless measured from the stretch record.
+
+version: 1
+curve_radius_threshold_m: 500
+
+friction:
+  dry: 0.15            # Matches synthetic dataset safe_speed_dry_kmh formula
+  wet: 0.10            # Monsoon / wet road assumption
+
+deceleration_mps2:
+  dry: 1.2             # Gentle / comfortable deceleration
+  wet: 0.8             # Monsoon / wet comfortable deceleration
+  panic_min: 3.5       # Threshold indicating hard/panic braking risk
+  panic_max: 4.5
+
+reaction_time_s:
+  day_or_lit: 2.0      # Standard rural perception-reaction time
+  night_unlit: 2.5     # Unlit night rural perception-reaction time
+
+adjustments_kmh:
+  night_visibility_penalty: 5
+  rain_straight_penalty: 15
+  village_crossing_cap: 40
+  steep_gradient_threshold_pct: 5.0
+  steep_gradient_penalty: 10
+  min_safe_speed_kmh: 20
+  round_to_nearest_kmh: 5
+
+headlight_visibility_m:
+  low_beam_dry: 60
+  low_beam_rain: 40
+  stud_guidance_extension_m: 90
+
+vehicles:
+  car:
+    label: "Passenger Car"
+    friction_multiplier: 1.00
+    decel_multiplier: 1.00
+    speed_cap_kmh: 100
+    rollover_risk_note: "Baseline lateral grip (f=0.15 dry / 0.10 wet)"
+  truck:
+    label: "Heavy Truck / Bus"
+    friction_multiplier: 0.82
+    decel_multiplier: 0.78
+    speed_cap_kmh: 80
+    rollover_risk_note: "Higher CG and longer braking distance; lower effective lateral f"
+  two_wheeler:
+    label: "Two-Wheeler"
+    friction_multiplier: 0.90
+    decel_multiplier: 0.92
+    speed_cap_kmh: 85
+    rollover_risk_note: "Sensitive to wet asphalt, gravel, and mid-curve braking"
+
+stud_planner:
+  straight_spacing_m: 18
+  curve_spacing_m: 6
+  lines_by_lane_config:
+    single: 1
+    intermediate: 3
+    two_lane: 3
+    four_lane_divided: 4
+  reflective_unit_cost_inr: 250
+  solar_unit_cost_inr: 500
+  installation_pct: 0.10
+
+decel_ladder:
+  max_step_kmh: 20
+  preferred_step_kmh: 15
+  sign_plate_cost_inr: 4500
+  rumble_strip_set_cost_inr: 18000
+  transition_stud_spacing_m: 6

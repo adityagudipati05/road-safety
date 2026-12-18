@@ -1,0 +1,1786 @@
+{
+  "n_crashes_total": 54014,
+  "train_rows": 34434,
+  "val_rows": 4710,
+  "test_rows": 14870,
+  "overall_fatal_serious_rate": 0.6176,
+  "metrics": {
+    "lr": {
+      "test_ap": 0.6732,
+      "test_roc_auc": 0.5589,
+      "test_brier": 0.2329
+    },
+    "hgb": {
+      "test_ap": 0.666,
+      "test_roc_auc": 0.5533,
+      "test_brier": 0.2334
+    }
+  },
+  "condition_rates": {
+    "day_pct": 59.9,
+    "night_pct": 64.6,
+    "night_vs_day_ratio": 1.08,
+    "dry_pct": 61.9,
+    "wet_pct": 60.4,
+    "wet_vs_dry_ratio": 0.98
+  },
+  "by_vehicle": [
+    {
+      "primary_vehicle": "two_wheeler",
+      "crashes": 20010,
+      "fatal_serious_pct": 63.0,
+      "deaths": 7461
+    },
+    {
+      "primary_vehicle": "car",
+      "crashes": 15299,
+      "fatal_serious_pct": 59.4,
+      "deaths": 4600
+    },
+    {
+      "primary_vehicle": "truck",
+      "crashes": 11512,
+      "fatal_serious_pct": 63.1,
+      "deaths": 5593
+    },
+    {
+      "primary_vehicle": "pedestrian",
+      "crashes": 3158,
+      "fatal_serious_pct": 62.9,
+      "deaths": 1178
+    },
+    {
+      "primary_vehicle": "tractor_or_slow",
+      "crashes": 2293,
+      "fatal_serious_pct": 59.2,
+      "deaths": 607
+    },
+    {
+      "primary_vehicle": "bus",
+      "crashes": 1742,
+      "fatal_serious_pct": 61.3,
+      "deaths": 777
+    }
+  ],
+  "by_cause": [
+    {
+      "cause": "over_speeding",
+      "crashes": 36381,
+      "fatal_serious_pct": 62.3
+    },
+    {
+      "cause": "other_human_error",
+      "crashes": 5279,
+      "fatal_serious_pct": 60.7
+    },
+    {
+      "cause": "wrong_side_or_overtaking",
+      "crashes": 4185,
+      "fatal_serious_pct": 60.1
+    },
+    {
+      "cause": "animal_or_pedestrian_crossing",
+      "crashes": 2667,
+      "fatal_serious_pct": 60.1
+    },
+    {
+      "cause": "drunk_driving",
+      "crashes": 2241,
+      "fatal_serious_pct": 61.9
+    },
+    {
+      "cause": "poor_visibility",
+      "crashes": 1881,
+      "fatal_serious_pct": 62.8
+    },
+    {
+      "cause": "road_defect",
+      "crashes": 1380,
+      "fatal_serious_pct": 59.3
+    }
+  ],
+  "by_hour": [
+    {
+      "hour": 0,
+      "fatal_serious": 964,
+      "slight": 535,
+      "deaths": 715,
+      "total": 1499
+    },
+    {
+      "hour": 1,
+      "fatal_serious": 733,
+      "slight": 422,
+      "deaths": 502,
+      "total": 1155
+    },
+    {
+      "hour": 2,
+      "fatal_serious": 663,
+      "slight": 336,
+      "deaths": 457,
+      "total": 999
+    },
+    {
+      "hour": 3,
+      "fatal_serious": 635,
+      "slight": 344,
+      "deaths": 444,
+      "total": 979
+    },
+    {
+      "hour": 4,
+      "fatal_serious": 798,
+      "slight": 450,
+      "deaths": 570,
+      "total": 1248
+    },
+    {
+      "hour": 5,
+      "fatal_serious": 630,
+      "slight": 426,
+      "deaths": 301,
+      "total": 1056
+    },
+    {
+      "hour": 6,
+      "fatal_serious": 1033,
+      "slight": 665,
+      "deaths": 575,
+      "total": 1698
+    },
+    {
+      "hour": 7,
+      "fatal_serious": 1189,
+      "slight": 887,
+      "deaths": 628,
+      "total": 2076
+    },
+    {
+      "hour": 8,
+      "fatal_serious": 1403,
+      "slight": 912,
+      "deaths": 770,
+      "total": 2315
+    },
+    {
+      "hour": 9,
+      "fatal_serious": 1256,
+      "slight": 827,
+      "deaths": 695,
+      "total": 2083
+    },
+    {
+      "hour": 10,
+      "fatal_serious": 1234,
+      "slight": 842,
+      "deaths": 673,
+      "total": 2076
+    },
+    {
+      "hour": 11,
+      "fatal_serious": 1289,
+      "slight": 873,
+      "deaths": 723,
+      "total": 2162
+    },
+    {
+      "hour": 12,
+      "fatal_serious": 1386,
+      "slight": 922,
+      "deaths": 732,
+      "total": 2308
+    },
+    {
+      "hour": 13,
+      "fatal_serious": 1510,
+      "slight": 986,
+      "deaths": 834,
+      "total": 2496
+    },
+    {
+      "hour": 14,
+      "fatal_serious": 1711,
+      "slight": 1086,
+      "deaths": 961,
+      "total": 2797
+    },
+    {
+      "hour": 15,
+      "fatal_serious": 1751,
+      "slight": 1175,
+      "deaths": 944,
+      "total": 2926
+    },
+    {
+      "hour": 16,
+      "fatal_serious": 1879,
+      "slight": 1257,
+      "deaths": 1046,
+      "total": 3136
+    },
+    {
+      "hour": 17,
+      "fatal_serious": 1927,
+      "slight": 1293,
+      "deaths": 1042,
+      "total": 3220
+    },
+    {
+      "hour": 18,
+      "fatal_serious": 1861,
+      "slight": 1216,
+      "deaths": 1006,
+      "total": 3077
+    },
+    {
+      "hour": 19,
+      "fatal_serious": 2040,
+      "slight": 1153,
+      "deaths": 1362,
+      "total": 3193
+    },
+    {
+      "hour": 20,
+      "fatal_serious": 2156,
+      "slight": 1211,
+      "deaths": 1457,
+      "total": 3367
+    },
+    {
+      "hour": 21,
+      "fatal_serious": 2022,
+      "slight": 1125,
+      "deaths": 1459,
+      "total": 3147
+    },
+    {
+      "hour": 22,
+      "fatal_serious": 1893,
+      "slight": 946,
+      "deaths": 1328,
+      "total": 2839
+    },
+    {
+      "hour": 23,
+      "fatal_serious": 1398,
+      "slight": 764,
+      "deaths": 992,
+      "total": 2162
+    }
+  ],
+  "heatmap": [
+    {
+      "day_of_week": 0,
+      "hour": 0,
+      "fatal": 74,
+      "serious": 48,
+      "slight": 65,
+      "total": 187,
+      "fatal_serious": 122
+    },
+    {
+      "day_of_week": 0,
+      "hour": 1,
+      "fatal": 54,
+      "serious": 55,
+      "slight": 71,
+      "total": 180,
+      "fatal_serious": 109
+    },
+    {
+      "day_of_week": 0,
+      "hour": 2,
+      "fatal": 58,
+      "serious": 59,
+      "slight": 40,
+      "total": 157,
+      "fatal_serious": 117
+    },
+    {
+      "day_of_week": 0,
+      "hour": 3,
+      "fatal": 61,
+      "serious": 33,
+      "slight": 61,
+      "total": 155,
+      "fatal_serious": 94
+    },
+    {
+      "day_of_week": 0,
+      "hour": 4,
+      "fatal": 74,
+      "serious": 43,
+      "slight": 69,
+      "total": 186,
+      "fatal_serious": 117
+    },
+    {
+      "day_of_week": 0,
+      "hour": 5,
+      "fatal": 33,
+      "serious": 60,
+      "slight": 61,
+      "total": 154,
+      "fatal_serious": 93
+    },
+    {
+      "day_of_week": 0,
+      "hour": 6,
+      "fatal": 70,
+      "serious": 82,
+      "slight": 99,
+      "total": 251,
+      "fatal_serious": 152
+    },
+    {
+      "day_of_week": 0,
+      "hour": 7,
+      "fatal": 70,
+      "serious": 103,
+      "slight": 112,
+      "total": 285,
+      "fatal_serious": 173
+    },
+    {
+      "day_of_week": 0,
+      "hour": 8,
+      "fatal": 80,
+      "serious": 105,
+      "slight": 133,
+      "total": 318,
+      "fatal_serious": 185
+    },
+    {
+      "day_of_week": 0,
+      "hour": 9,
+      "fatal": 73,
+      "serious": 87,
+      "slight": 113,
+      "total": 273,
+      "fatal_serious": 160
+    },
+    {
+      "day_of_week": 0,
+      "hour": 10,
+      "fatal": 74,
+      "serious": 93,
+      "slight": 113,
+      "total": 280,
+      "fatal_serious": 167
+    },
+    {
+      "day_of_week": 0,
+      "hour": 11,
+      "fatal": 90,
+      "serious": 82,
+      "slight": 137,
+      "total": 309,
+      "fatal_serious": 172
+    },
+    {
+      "day_of_week": 0,
+      "hour": 12,
+      "fatal": 76,
+      "serious": 113,
+      "slight": 139,
+      "total": 328,
+      "fatal_serious": 189
+    },
+    {
+      "day_of_week": 0,
+      "hour": 13,
+      "fatal": 96,
+      "serious": 129,
+      "slight": 136,
+      "total": 361,
+      "fatal_serious": 225
+    },
+    {
+      "day_of_week": 0,
+      "hour": 14,
+      "fatal": 104,
+      "serious": 115,
+      "slight": 140,
+      "total": 359,
+      "fatal_serious": 219
+    },
+    {
+      "day_of_week": 0,
+      "hour": 15,
+      "fatal": 103,
+      "serious": 165,
+      "slight": 144,
+      "total": 412,
+      "fatal_serious": 268
+    },
+    {
+      "day_of_week": 0,
+      "hour": 16,
+      "fatal": 117,
+      "serious": 157,
+      "slight": 186,
+      "total": 460,
+      "fatal_serious": 274
+    },
+    {
+      "day_of_week": 0,
+      "hour": 17,
+      "fatal": 117,
+      "serious": 152,
+      "slight": 193,
+      "total": 462,
+      "fatal_serious": 269
+    },
+    {
+      "day_of_week": 0,
+      "hour": 18,
+      "fatal": 114,
+      "serious": 132,
+      "slight": 190,
+      "total": 436,
+      "fatal_serious": 246
+    },
+    {
+      "day_of_week": 0,
+      "hour": 19,
+      "fatal": 161,
+      "serious": 136,
+      "slight": 173,
+      "total": 470,
+      "fatal_serious": 297
+    },
+    {
+      "day_of_week": 0,
+      "hour": 20,
+      "fatal": 176,
+      "serious": 138,
+      "slight": 150,
+      "total": 464,
+      "fatal_serious": 314
+    },
+    {
+      "day_of_week": 0,
+      "hour": 21,
+      "fatal": 161,
+      "serious": 132,
+      "slight": 163,
+      "total": 456,
+      "fatal_serious": 293
+    },
+    {
+      "day_of_week": 0,
+      "hour": 22,
+      "fatal": 133,
+      "serious": 103,
+      "slight": 128,
+      "total": 364,
+      "fatal_serious": 236
+    },
+    {
+      "day_of_week": 0,
+      "hour": 23,
+      "fatal": 111,
+      "serious": 88,
+      "slight": 95,
+      "total": 294,
+      "fatal_serious": 199
+    },
+    {
+      "day_of_week": 1,
+      "hour": 0,
+      "fatal": 76,
+      "serious": 51,
+      "slight": 74,
+      "total": 201,
+      "fatal_serious": 127
+    },
+    {
+      "day_of_week": 1,
+      "hour": 1,
+      "fatal": 53,
+      "serious": 44,
+      "slight": 63,
+      "total": 160,
+      "fatal_serious": 97
+    },
+    {
+      "day_of_week": 1,
+      "hour": 2,
+      "fatal": 48,
+      "serious": 35,
+      "slight": 44,
+      "total": 127,
+      "fatal_serious": 83
+    },
+    {
+      "day_of_week": 1,
+      "hour": 3,
+      "fatal": 42,
+      "serious": 46,
+      "slight": 40,
+      "total": 128,
+      "fatal_serious": 88
+    },
+    {
+      "day_of_week": 1,
+      "hour": 4,
+      "fatal": 67,
+      "serious": 45,
+      "slight": 63,
+      "total": 175,
+      "fatal_serious": 112
+    },
+    {
+      "day_of_week": 1,
+      "hour": 5,
+      "fatal": 28,
+      "serious": 47,
+      "slight": 60,
+      "total": 135,
+      "fatal_serious": 75
+    },
+    {
+      "day_of_week": 1,
+      "hour": 6,
+      "fatal": 60,
+      "serious": 83,
+      "slight": 103,
+      "total": 246,
+      "fatal_serious": 143
+    },
+    {
+      "day_of_week": 1,
+      "hour": 7,
+      "fatal": 57,
+      "serious": 97,
+      "slight": 109,
+      "total": 263,
+      "fatal_serious": 154
+    },
+    {
+      "day_of_week": 1,
+      "hour": 8,
+      "fatal": 87,
+      "serious": 111,
+      "slight": 122,
+      "total": 320,
+      "fatal_serious": 198
+    },
+    {
+      "day_of_week": 1,
+      "hour": 9,
+      "fatal": 69,
+      "serious": 96,
+      "slight": 117,
+      "total": 282,
+      "fatal_serious": 165
+    },
+    {
+      "day_of_week": 1,
+      "hour": 10,
+      "fatal": 67,
+      "serious": 89,
+      "slight": 112,
+      "total": 268,
+      "fatal_serious": 156
+    },
+    {
+      "day_of_week": 1,
+      "hour": 11,
+      "fatal": 71,
+      "serious": 110,
+      "slight": 117,
+      "total": 298,
+      "fatal_serious": 181
+    },
+    {
+      "day_of_week": 1,
+      "hour": 12,
+      "fatal": 87,
+      "serious": 114,
+      "slight": 118,
+      "total": 319,
+      "fatal_serious": 201
+    },
+    {
+      "day_of_week": 1,
+      "hour": 13,
+      "fatal": 89,
+      "serious": 102,
+      "slight": 146,
+      "total": 337,
+      "fatal_serious": 191
+    },
+    {
+      "day_of_week": 1,
+      "hour": 14,
+      "fatal": 101,
+      "serious": 134,
+      "slight": 158,
+      "total": 393,
+      "fatal_serious": 235
+    },
+    {
+      "day_of_week": 1,
+      "hour": 15,
+      "fatal": 99,
+      "serious": 135,
+      "slight": 169,
+      "total": 403,
+      "fatal_serious": 234
+    },
+    {
+      "day_of_week": 1,
+      "hour": 16,
+      "fatal": 123,
+      "serious": 158,
+      "slight": 168,
+      "total": 449,
+      "fatal_serious": 281
+    },
+    {
+      "day_of_week": 1,
+      "hour": 17,
+      "fatal": 110,
+      "serious": 133,
+      "slight": 176,
+      "total": 419,
+      "fatal_serious": 243
+    },
+    {
+      "day_of_week": 1,
+      "hour": 18,
+      "fatal": 110,
+      "serious": 148,
+      "slight": 174,
+      "total": 432,
+      "fatal_serious": 258
+    },
+    {
+      "day_of_week": 1,
+      "hour": 19,
+      "fatal": 149,
+      "serious": 108,
+      "slight": 149,
+      "total": 406,
+      "fatal_serious": 257
+    },
+    {
+      "day_of_week": 1,
+      "hour": 20,
+      "fatal": 144,
+      "serious": 137,
+      "slight": 173,
+      "total": 454,
+      "fatal_serious": 281
+    },
+    {
+      "day_of_week": 1,
+      "hour": 21,
+      "fatal": 152,
+      "serious": 145,
+      "slight": 160,
+      "total": 457,
+      "fatal_serious": 297
+    },
+    {
+      "day_of_week": 1,
+      "hour": 22,
+      "fatal": 144,
+      "serious": 119,
+      "slight": 126,
+      "total": 389,
+      "fatal_serious": 263
+    },
+    {
+      "day_of_week": 1,
+      "hour": 23,
+      "fatal": 102,
+      "serious": 99,
+      "slight": 105,
+      "total": 306,
+      "fatal_serious": 201
+    },
+    {
+      "day_of_week": 2,
+      "hour": 0,
+      "fatal": 69,
+      "serious": 63,
+      "slight": 78,
+      "total": 210,
+      "fatal_serious": 132
+    },
+    {
+      "day_of_week": 2,
+      "hour": 1,
+      "fatal": 52,
+      "serious": 35,
+      "slight": 50,
+      "total": 137,
+      "fatal_serious": 87
+    },
+    {
+      "day_of_week": 2,
+      "hour": 2,
+      "fatal": 45,
+      "serious": 37,
+      "slight": 47,
+      "total": 129,
+      "fatal_serious": 82
+    },
+    {
+      "day_of_week": 2,
+      "hour": 3,
+      "fatal": 50,
+      "serious": 38,
+      "slight": 47,
+      "total": 135,
+      "fatal_serious": 88
+    },
+    {
+      "day_of_week": 2,
+      "hour": 4,
+      "fatal": 53,
+      "serious": 45,
+      "slight": 57,
+      "total": 155,
+      "fatal_serious": 98
+    },
+    {
+      "day_of_week": 2,
+      "hour": 5,
+      "fatal": 33,
+      "serious": 53,
+      "slight": 61,
+      "total": 147,
+      "fatal_serious": 86
+    },
+    {
+      "day_of_week": 2,
+      "hour": 6,
+      "fatal": 59,
+      "serious": 86,
+      "slight": 96,
+      "total": 241,
+      "fatal_serious": 145
+    },
+    {
+      "day_of_week": 2,
+      "hour": 7,
+      "fatal": 78,
+      "serious": 78,
+      "slight": 133,
+      "total": 289,
+      "fatal_serious": 156
+    },
+    {
+      "day_of_week": 2,
+      "hour": 8,
+      "fatal": 71,
+      "serious": 117,
+      "slight": 114,
+      "total": 302,
+      "fatal_serious": 188
+    },
+    {
+      "day_of_week": 2,
+      "hour": 9,
+      "fatal": 72,
+      "serious": 85,
+      "slight": 125,
+      "total": 282,
+      "fatal_serious": 157
+    },
+    {
+      "day_of_week": 2,
+      "hour": 10,
+      "fatal": 72,
+      "serious": 94,
+      "slight": 108,
+      "total": 274,
+      "fatal_serious": 166
+    },
+    {
+      "day_of_week": 2,
+      "hour": 11,
+      "fatal": 72,
+      "serious": 106,
+      "slight": 105,
+      "total": 283,
+      "fatal_serious": 178
+    },
+    {
+      "day_of_week": 2,
+      "hour": 12,
+      "fatal": 88,
+      "serious": 113,
+      "slight": 114,
+      "total": 315,
+      "fatal_serious": 201
+    },
+    {
+      "day_of_week": 2,
+      "hour": 13,
+      "fatal": 83,
+      "serious": 115,
+      "slight": 119,
+      "total": 317,
+      "fatal_serious": 198
+    },
+    {
+      "day_of_week": 2,
+      "hour": 14,
+      "fatal": 98,
+      "serious": 140,
+      "slight": 138,
+      "total": 376,
+      "fatal_serious": 238
+    },
+    {
+      "day_of_week": 2,
+      "hour": 15,
+      "fatal": 111,
+      "serious": 145,
+      "slight": 156,
+      "total": 412,
+      "fatal_serious": 256
+    },
+    {
+      "day_of_week": 2,
+      "hour": 16,
+      "fatal": 102,
+      "serious": 149,
+      "slight": 170,
+      "total": 421,
+      "fatal_serious": 251
+    },
+    {
+      "day_of_week": 2,
+      "hour": 17,
+      "fatal": 103,
+      "serious": 141,
+      "slight": 169,
+      "total": 413,
+      "fatal_serious": 244
+    },
+    {
+      "day_of_week": 2,
+      "hour": 18,
+      "fatal": 84,
+      "serious": 140,
+      "slight": 173,
+      "total": 397,
+      "fatal_serious": 224
+    },
+    {
+      "day_of_week": 2,
+      "hour": 19,
+      "fatal": 123,
+      "serious": 157,
+      "slight": 140,
+      "total": 420,
+      "fatal_serious": 280
+    },
+    {
+      "day_of_week": 2,
+      "hour": 20,
+      "fatal": 148,
+      "serious": 137,
+      "slight": 170,
+      "total": 455,
+      "fatal_serious": 285
+    },
+    {
+      "day_of_week": 2,
+      "hour": 21,
+      "fatal": 135,
+      "serious": 98,
+      "slight": 140,
+      "total": 373,
+      "fatal_serious": 233
+    },
+    {
+      "day_of_week": 2,
+      "hour": 22,
+      "fatal": 145,
+      "serious": 114,
+      "slight": 126,
+      "total": 385,
+      "fatal_serious": 259
+    },
+    {
+      "day_of_week": 2,
+      "hour": 23,
+      "fatal": 82,
+      "serious": 82,
+      "slight": 111,
+      "total": 275,
+      "fatal_serious": 164
+    },
+    {
+      "day_of_week": 3,
+      "hour": 0,
+      "fatal": 79,
+      "serious": 60,
+      "slight": 72,
+      "total": 211,
+      "fatal_serious": 139
+    },
+    {
+      "day_of_week": 3,
+      "hour": 1,
+      "fatal": 56,
+      "serious": 47,
+      "slight": 59,
+      "total": 162,
+      "fatal_serious": 103
+    },
+    {
+      "day_of_week": 3,
+      "hour": 2,
+      "fatal": 40,
+      "serious": 44,
+      "slight": 43,
+      "total": 127,
+      "fatal_serious": 84
+    },
+    {
+      "day_of_week": 3,
+      "hour": 3,
+      "fatal": 56,
+      "serious": 45,
+      "slight": 47,
+      "total": 148,
+      "fatal_serious": 101
+    },
+    {
+      "day_of_week": 3,
+      "hour": 4,
+      "fatal": 53,
+      "serious": 41,
+      "slight": 63,
+      "total": 157,
+      "fatal_serious": 94
+    },
+    {
+      "day_of_week": 3,
+      "hour": 5,
+      "fatal": 32,
+      "serious": 41,
+      "slight": 57,
+      "total": 130,
+      "fatal_serious": 73
+    },
+    {
+      "day_of_week": 3,
+      "hour": 6,
+      "fatal": 74,
+      "serious": 69,
+      "slight": 81,
+      "total": 224,
+      "fatal_serious": 143
+    },
+    {
+      "day_of_week": 3,
+      "hour": 7,
+      "fatal": 55,
+      "serious": 92,
+      "slight": 120,
+      "total": 267,
+      "fatal_serious": 147
+    },
+    {
+      "day_of_week": 3,
+      "hour": 8,
+      "fatal": 81,
+      "serious": 102,
+      "slight": 121,
+      "total": 304,
+      "fatal_serious": 183
+    },
+    {
+      "day_of_week": 3,
+      "hour": 9,
+      "fatal": 74,
+      "serious": 95,
+      "slight": 110,
+      "total": 279,
+      "fatal_serious": 169
+    },
+    {
+      "day_of_week": 3,
+      "hour": 10,
+      "fatal": 74,
+      "serious": 116,
+      "slight": 114,
+      "total": 304,
+      "fatal_serious": 190
+    },
+    {
+      "day_of_week": 3,
+      "hour": 11,
+      "fatal": 75,
+      "serious": 104,
+      "slight": 131,
+      "total": 310,
+      "fatal_serious": 179
+    },
+    {
+      "day_of_week": 3,
+      "hour": 12,
+      "fatal": 69,
+      "serious": 115,
+      "slight": 122,
+      "total": 306,
+      "fatal_serious": 184
+    },
+    {
+      "day_of_week": 3,
+      "hour": 13,
+      "fatal": 103,
+      "serious": 109,
+      "slight": 122,
+      "total": 334,
+      "fatal_serious": 212
+    },
+    {
+      "day_of_week": 3,
+      "hour": 14,
+      "fatal": 97,
+      "serious": 124,
+      "slight": 164,
+      "total": 385,
+      "fatal_serious": 221
+    },
+    {
+      "day_of_week": 3,
+      "hour": 15,
+      "fatal": 101,
+      "serious": 139,
+      "slight": 147,
+      "total": 387,
+      "fatal_serious": 240
+    },
+    {
+      "day_of_week": 3,
+      "hour": 16,
+      "fatal": 94,
+      "serious": 158,
+      "slight": 149,
+      "total": 401,
+      "fatal_serious": 252
+    },
+    {
+      "day_of_week": 3,
+      "hour": 17,
+      "fatal": 117,
+      "serious": 155,
+      "slight": 168,
+      "total": 440,
+      "fatal_serious": 272
+    },
+    {
+      "day_of_week": 3,
+      "hour": 18,
+      "fatal": 115,
+      "serious": 157,
+      "slight": 158,
+      "total": 430,
+      "fatal_serious": 272
+    },
+    {
+      "day_of_week": 3,
+      "hour": 19,
+      "fatal": 134,
+      "serious": 130,
+      "slight": 154,
+      "total": 418,
+      "fatal_serious": 264
+    },
+    {
+      "day_of_week": 3,
+      "hour": 20,
+      "fatal": 151,
+      "serious": 139,
+      "slight": 185,
+      "total": 475,
+      "fatal_serious": 290
+    },
+    {
+      "day_of_week": 3,
+      "hour": 21,
+      "fatal": 150,
+      "serious": 129,
+      "slight": 148,
+      "total": 427,
+      "fatal_serious": 279
+    },
+    {
+      "day_of_week": 3,
+      "hour": 22,
+      "fatal": 122,
+      "serious": 116,
+      "slight": 127,
+      "total": 365,
+      "fatal_serious": 238
+    },
+    {
+      "day_of_week": 3,
+      "hour": 23,
+      "fatal": 103,
+      "serious": 82,
+      "slight": 93,
+      "total": 278,
+      "fatal_serious": 185
+    },
+    {
+      "day_of_week": 4,
+      "hour": 0,
+      "fatal": 69,
+      "serious": 66,
+      "slight": 76,
+      "total": 211,
+      "fatal_serious": 135
+    },
+    {
+      "day_of_week": 4,
+      "hour": 1,
+      "fatal": 65,
+      "serious": 44,
+      "slight": 57,
+      "total": 166,
+      "fatal_serious": 109
+    },
+    {
+      "day_of_week": 4,
+      "hour": 2,
+      "fatal": 62,
+      "serious": 30,
+      "slight": 46,
+      "total": 138,
+      "fatal_serious": 92
+    },
+    {
+      "day_of_week": 4,
+      "hour": 3,
+      "fatal": 42,
+      "serious": 43,
+      "slight": 48,
+      "total": 133,
+      "fatal_serious": 85
+    },
+    {
+      "day_of_week": 4,
+      "hour": 4,
+      "fatal": 60,
+      "serious": 53,
+      "slight": 67,
+      "total": 180,
+      "fatal_serious": 113
+    },
+    {
+      "day_of_week": 4,
+      "hour": 5,
+      "fatal": 42,
+      "serious": 56,
+      "slight": 61,
+      "total": 159,
+      "fatal_serious": 98
+    },
+    {
+      "day_of_week": 4,
+      "hour": 6,
+      "fatal": 55,
+      "serious": 82,
+      "slight": 96,
+      "total": 233,
+      "fatal_serious": 137
+    },
+    {
+      "day_of_week": 4,
+      "hour": 7,
+      "fatal": 75,
+      "serious": 89,
+      "slight": 142,
+      "total": 306,
+      "fatal_serious": 164
+    },
+    {
+      "day_of_week": 4,
+      "hour": 8,
+      "fatal": 92,
+      "serious": 116,
+      "slight": 119,
+      "total": 327,
+      "fatal_serious": 208
+    },
+    {
+      "day_of_week": 4,
+      "hour": 9,
+      "fatal": 75,
+      "serious": 101,
+      "slight": 127,
+      "total": 303,
+      "fatal_serious": 176
+    },
+    {
+      "day_of_week": 4,
+      "hour": 10,
+      "fatal": 70,
+      "serious": 88,
+      "slight": 111,
+      "total": 269,
+      "fatal_serious": 158
+    },
+    {
+      "day_of_week": 4,
+      "hour": 11,
+      "fatal": 86,
+      "serious": 108,
+      "slight": 133,
+      "total": 327,
+      "fatal_serious": 194
+    },
+    {
+      "day_of_week": 4,
+      "hour": 12,
+      "fatal": 81,
+      "serious": 108,
+      "slight": 123,
+      "total": 312,
+      "fatal_serious": 189
+    },
+    {
+      "day_of_week": 4,
+      "hour": 13,
+      "fatal": 97,
+      "serious": 120,
+      "slight": 144,
+      "total": 361,
+      "fatal_serious": 217
+    },
+    {
+      "day_of_week": 4,
+      "hour": 14,
+      "fatal": 106,
+      "serious": 135,
+      "slight": 146,
+      "total": 387,
+      "fatal_serious": 241
+    },
+    {
+      "day_of_week": 4,
+      "hour": 15,
+      "fatal": 97,
+      "serious": 137,
+      "slight": 184,
+      "total": 418,
+      "fatal_serious": 234
+    },
+    {
+      "day_of_week": 4,
+      "hour": 16,
+      "fatal": 115,
+      "serious": 138,
+      "slight": 194,
+      "total": 447,
+      "fatal_serious": 253
+    },
+    {
+      "day_of_week": 4,
+      "hour": 17,
+      "fatal": 115,
+      "serious": 163,
+      "slight": 187,
+      "total": 465,
+      "fatal_serious": 278
+    },
+    {
+      "day_of_week": 4,
+      "hour": 18,
+      "fatal": 97,
+      "serious": 130,
+      "slight": 162,
+      "total": 389,
+      "fatal_serious": 227
+    },
+    {
+      "day_of_week": 4,
+      "hour": 19,
+      "fatal": 157,
+      "serious": 128,
+      "slight": 176,
+      "total": 461,
+      "fatal_serious": 285
+    },
+    {
+      "day_of_week": 4,
+      "hour": 20,
+      "fatal": 152,
+      "serious": 126,
+      "slight": 159,
+      "total": 437,
+      "fatal_serious": 278
+    },
+    {
+      "day_of_week": 4,
+      "hour": 21,
+      "fatal": 162,
+      "serious": 133,
+      "slight": 157,
+      "total": 452,
+      "fatal_serious": 295
+    },
+    {
+      "day_of_week": 4,
+      "hour": 22,
+      "fatal": 140,
+      "serious": 123,
+      "slight": 156,
+      "total": 419,
+      "fatal_serious": 263
+    },
+    {
+      "day_of_week": 4,
+      "hour": 23,
+      "fatal": 105,
+      "serious": 84,
+      "slight": 126,
+      "total": 315,
+      "fatal_serious": 189
+    },
+    {
+      "day_of_week": 5,
+      "hour": 0,
+      "fatal": 95,
+      "serious": 70,
+      "slight": 81,
+      "total": 246,
+      "fatal_serious": 165
+    },
+    {
+      "day_of_week": 5,
+      "hour": 1,
+      "fatal": 54,
+      "serious": 59,
+      "slight": 61,
+      "total": 174,
+      "fatal_serious": 113
+    },
+    {
+      "day_of_week": 5,
+      "hour": 2,
+      "fatal": 64,
+      "serious": 48,
+      "slight": 53,
+      "total": 165,
+      "fatal_serious": 112
+    },
+    {
+      "day_of_week": 5,
+      "hour": 3,
+      "fatal": 55,
+      "serious": 54,
+      "slight": 49,
+      "total": 158,
+      "fatal_serious": 109
+    },
+    {
+      "day_of_week": 5,
+      "hour": 4,
+      "fatal": 61,
+      "serious": 55,
+      "slight": 61,
+      "total": 177,
+      "fatal_serious": 116
+    },
+    {
+      "day_of_week": 5,
+      "hour": 5,
+      "fatal": 45,
+      "serious": 67,
+      "slight": 60,
+      "total": 172,
+      "fatal_serious": 112
+    },
+    {
+      "day_of_week": 5,
+      "hour": 6,
+      "fatal": 67,
+      "serious": 76,
+      "slight": 92,
+      "total": 235,
+      "fatal_serious": 143
+    },
+    {
+      "day_of_week": 5,
+      "hour": 7,
+      "fatal": 76,
+      "serious": 123,
+      "slight": 146,
+      "total": 345,
+      "fatal_serious": 199
+    },
+    {
+      "day_of_week": 5,
+      "hour": 8,
+      "fatal": 94,
+      "serious": 119,
+      "slight": 153,
+      "total": 366,
+      "fatal_serious": 213
+    },
+    {
+      "day_of_week": 5,
+      "hour": 9,
+      "fatal": 89,
+      "serious": 139,
+      "slight": 127,
+      "total": 355,
+      "fatal_serious": 228
+    },
+    {
+      "day_of_week": 5,
+      "hour": 10,
+      "fatal": 95,
+      "serious": 108,
+      "slight": 136,
+      "total": 339,
+      "fatal_serious": 203
+    },
+    {
+      "day_of_week": 5,
+      "hour": 11,
+      "fatal": 87,
+      "serious": 106,
+      "slight": 123,
+      "total": 316,
+      "fatal_serious": 193
+    },
+    {
+      "day_of_week": 5,
+      "hour": 12,
+      "fatal": 79,
+      "serious": 122,
+      "slight": 142,
+      "total": 343,
+      "fatal_serious": 201
+    },
+    {
+      "day_of_week": 5,
+      "hour": 13,
+      "fatal": 97,
+      "serious": 129,
+      "slight": 173,
+      "total": 399,
+      "fatal_serious": 226
+    },
+    {
+      "day_of_week": 5,
+      "hour": 14,
+      "fatal": 126,
+      "serious": 156,
+      "slight": 171,
+      "total": 453,
+      "fatal_serious": 282
+    },
+    {
+      "day_of_week": 5,
+      "hour": 15,
+      "fatal": 125,
+      "serious": 149,
+      "slight": 189,
+      "total": 463,
+      "fatal_serious": 274
+    },
+    {
+      "day_of_week": 5,
+      "hour": 16,
+      "fatal": 120,
+      "serious": 142,
+      "slight": 212,
+      "total": 474,
+      "fatal_serious": 262
+    },
+    {
+      "day_of_week": 5,
+      "hour": 17,
+      "fatal": 140,
+      "serious": 167,
+      "slight": 211,
+      "total": 518,
+      "fatal_serious": 307
+    },
+    {
+      "day_of_week": 5,
+      "hour": 18,
+      "fatal": 128,
+      "serious": 191,
+      "slight": 163,
+      "total": 482,
+      "fatal_serious": 319
+    },
+    {
+      "day_of_week": 5,
+      "hour": 19,
+      "fatal": 172,
+      "serious": 159,
+      "slight": 176,
+      "total": 507,
+      "fatal_serious": 331
+    },
+    {
+      "day_of_week": 5,
+      "hour": 20,
+      "fatal": 200,
+      "serious": 161,
+      "slight": 196,
+      "total": 557,
+      "fatal_serious": 361
+    },
+    {
+      "day_of_week": 5,
+      "hour": 21,
+      "fatal": 170,
+      "serious": 153,
+      "slight": 168,
+      "total": 491,
+      "fatal_serious": 323
+    },
+    {
+      "day_of_week": 5,
+      "hour": 22,
+      "fatal": 161,
+      "serious": 149,
+      "slight": 145,
+      "total": 455,
+      "fatal_serious": 310
+    },
+    {
+      "day_of_week": 5,
+      "hour": 23,
+      "fatal": 122,
+      "serious": 107,
+      "slight": 116,
+      "total": 345,
+      "fatal_serious": 229
+    },
+    {
+      "day_of_week": 6,
+      "hour": 0,
+      "fatal": 83,
+      "serious": 61,
+      "slight": 89,
+      "total": 233,
+      "fatal_serious": 144
+    },
+    {
+      "day_of_week": 6,
+      "hour": 1,
+      "fatal": 66,
+      "serious": 49,
+      "slight": 61,
+      "total": 176,
+      "fatal_serious": 115
+    },
+    {
+      "day_of_week": 6,
+      "hour": 2,
+      "fatal": 40,
+      "serious": 53,
+      "slight": 63,
+      "total": 156,
+      "fatal_serious": 93
+    },
+    {
+      "day_of_week": 6,
+      "hour": 3,
+      "fatal": 36,
+      "serious": 34,
+      "slight": 52,
+      "total": 122,
+      "fatal_serious": 70
+    },
+    {
+      "day_of_week": 6,
+      "hour": 4,
+      "fatal": 79,
+      "serious": 69,
+      "slight": 70,
+      "total": 218,
+      "fatal_serious": 148
+    },
+    {
+      "day_of_week": 6,
+      "hour": 5,
+      "fatal": 34,
+      "serious": 59,
+      "slight": 66,
+      "total": 159,
+      "fatal_serious": 93
+    },
+    {
+      "day_of_week": 6,
+      "hour": 6,
+      "fatal": 65,
+      "serious": 105,
+      "slight": 98,
+      "total": 268,
+      "fatal_serious": 170
+    },
+    {
+      "day_of_week": 6,
+      "hour": 7,
+      "fatal": 92,
+      "serious": 104,
+      "slight": 125,
+      "total": 321,
+      "fatal_serious": 196
+    },
+    {
+      "day_of_week": 6,
+      "hour": 8,
+      "fatal": 103,
+      "serious": 125,
+      "slight": 150,
+      "total": 378,
+      "fatal_serious": 228
+    },
+    {
+      "day_of_week": 6,
+      "hour": 9,
+      "fatal": 89,
+      "serious": 112,
+      "slight": 108,
+      "total": 309,
+      "fatal_serious": 201
+    },
+    {
+      "day_of_week": 6,
+      "hour": 10,
+      "fatal": 80,
+      "serious": 114,
+      "slight": 148,
+      "total": 342,
+      "fatal_serious": 194
+    },
+    {
+      "day_of_week": 6,
+      "hour": 11,
+      "fatal": 73,
+      "serious": 119,
+      "slight": 127,
+      "total": 319,
+      "fatal_serious": 192
+    },
+    {
+      "day_of_week": 6,
+      "hour": 12,
+      "fatal": 103,
+      "serious": 118,
+      "slight": 164,
+      "total": 385,
+      "fatal_serious": 221
+    },
+    {
+      "day_of_week": 6,
+      "hour": 13,
+      "fatal": 100,
+      "serious": 141,
+      "slight": 146,
+      "total": 387,
+      "fatal_serious": 241
+    },
+    {
+      "day_of_week": 6,
+      "hour": 14,
+      "fatal": 115,
+      "serious": 160,
+      "slight": 169,
+      "total": 444,
+      "fatal_serious": 275
+    },
+    {
+      "day_of_week": 6,
+      "hour": 15,
+      "fatal": 104,
+      "serious": 141,
+      "slight": 186,
+      "total": 431,
+      "fatal_serious": 245
+    },
+    {
+      "day_of_week": 6,
+      "hour": 16,
+      "fatal": 137,
+      "serious": 169,
+      "slight": 178,
+      "total": 484,
+      "fatal_serious": 306
+    },
+    {
+      "day_of_week": 6,
+      "hour": 17,
+      "fatal": 122,
+      "serious": 192,
+      "slight": 189,
+      "total": 503,
+      "fatal_serious": 314
+    },
+    {
+      "day_of_week": 6,
+      "hour": 18,
+      "fatal": 133,
+      "serious": 182,
+      "slight": 196,
+      "total": 511,
+      "fatal_serious": 315
+    },
+    {
+      "day_of_week": 6,
+      "hour": 19,
+      "fatal": 176,
+      "serious": 150,
+      "slight": 185,
+      "total": 511,
+      "fatal_serious": 326
+    },
+    {
+      "day_of_week": 6,
+      "hour": 20,
+      "fatal": 186,
+      "serious": 161,
+      "slight": 178,
+      "total": 525,
+      "fatal_serious": 347
+    },
+    {
+      "day_of_week": 6,
+      "hour": 21,
+      "fatal": 163,
+      "serious": 139,
+      "slight": 189,
+      "total": 491,
+      "fatal_serious": 302
+    },
+    {
+      "day_of_week": 6,
+      "hour": 22,
+      "fatal": 175,
+      "serious": 149,
+      "slight": 138,
+      "total": 462,
+      "fatal_serious": 324
+    },
+    {
+      "day_of_week": 6,
+      "hour": 23,
+      "fatal": 125,
+      "serious": 106,
+      "slight": 118,
+      "total": 349,
+      "fatal_serious": 231
+    }
+  ]
+}
