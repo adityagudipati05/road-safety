@@ -20,9 +20,9 @@
 ## CVD Simulations
 ### Assess Active
 - **Protanopia:** `docs/screenshots/cvd/03_assess_active_protanopia.png` (mean luminance=0.0966)
-- **Deuteranopia:** `docs/screenshots/cvd/03_assess_active_deuteranopia.png` (mean luminance=0.0964)
-- **Tritanopia:** `docs/screenshots/cvd/03_assess_active_tritanopia.png` (mean luminance=0.0958)
+- **Deuteranopia:** `docs/screenshots/cvd/03_assess_active_deuteranopia.png` (mean luminance=0.0965)
+- **Tritanopia:** `docs/screenshots/cvd/03_assess_active_tritanopia.png` (mean luminance=0.0959)
 ### Fixes Ranked
-- **Protanopia:** `docs/screenshots/cvd/04_fixes_ranked_protanopia.png` (mean luminance=0.0927)
-- **Deuteranopia:** `docs/screenshots/cvd/04_fixes_ranked_deuteranopia.png` (mean luminance=0.0933)
-- **Tritanopia:** `docs/screenshots/cvd/04_fixes_ranked_tritanopia.png` (mean luminance=0.0943)
+- **Protanopia:** `docs/screenshots/cvd/04_fixes_ranked_protanopia.png` (mean luminance=0.0929)
+- **Deuteranopia:** `docs/screenshots/cvd/04_fixes_ranked_deuteranopia.png` (mean luminance=0.0935)
+- **Tritanopia:** `docs/screenshots/cvd/04_fixes_ranked_tritanopia.png` (mean luminance=0.0945)
