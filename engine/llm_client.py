@@ -160,3 +160,42 @@ def propose_whatif_params_groq(twin_summary: Dict[str, Any], goal: str) -> Optio
         return parsed if isinstance(parsed, dict) else None
     except Exception:
         return None
+
+
+def chat_json(system_prompt: str, user_text: str, max_tokens: int = 1500) -> Optional[Dict[str, Any]]:
+    """Call configured LLM expecting strictly one JSON object response."""
+    raw = _call_groq_chat(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_text},
+        ],
+        max_tokens=max_tokens,
+    )
+    if not raw:
+        return None
+    try:
+        cleaned = raw.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`")
+            if cleaned.startswith("json"):
+                cleaned = cleaned[4:].strip()
+        # Extract outermost JSON object if wrapped
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            cleaned = cleaned[start : end + 1]
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        return None
+
+
+def narrate_text(system_prompt: str, payload_json: str, max_tokens: int = 1200) -> Optional[str]:
+    """Call configured LLM to phrase prose strictly from structured payload JSON."""
+    return _call_groq_chat(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": payload_json},
+        ],
+        max_tokens=max_tokens,
+    )

@@ -1,0 +1,42 @@
+{
+  "aadt": {
+    "light_max": 1148.0,
+    "heavy_min": 5245.0,
+    "median": 2628.0,
+    "n": 51882
+  },
+  "heavy_vehicle_share": {
+    "low_max": 0.113,
+    "lots_min": 0.218,
+    "median": 0.162,
+    "n": 50118
+  },
+  "two_wheeler_share": {
+    "low_max": 0.338,
+    "high_min": 0.462,
+    "median": 0.397,
+    "n": 50118
+  },
+  "slow_vehicle_share": {
+    "high_min": 0.081,
+    "median": 0.054,
+    "n": 50118
+  },
+  "min_curve_radius_m": {
+    "sharp_max": 126.0,
+    "moderate_max": 291.0,
+    "median_curve": 191.0,
+    "n": 13386
+  },
+  "annual_rainfall_mm": {
+    "low_max": 901.0,
+    "heavy_min": 1210.0,
+    "median": 1053.0,
+    "n": 54000
+  },
+  "max_gradient_pct": {
+    "steep_min": 2.5,
+    "median": 0.9,
+    "n": 48600
+  }
+}

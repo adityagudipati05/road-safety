@@ -20,6 +20,10 @@ thresholds:
   top_decile_percentile: 90
   monsoon_rank_jump: 200
   min_history_years_high_conf: 3
+  risk_bands:
+    low_max: 39
+    moderate_max: 59
+    high_max: 79
 
 vru_weights:
   two_wheeler_share: 22.0

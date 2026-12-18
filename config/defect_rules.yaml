@@ -1,0 +1,35 @@
+# Assumed rule-table bridging pothole/defect fields to `surface_condition` (good/fair/poor).
+# Note: The ML training dataset has NO pothole columns; potholes never enter the ML model directly.
+# They bridge into `surface_condition` ONLY via these explicit, editable, Assumed rules.
+
+version: 1
+default_tag: Assumed
+
+thresholds:
+  potholes_good_max: 0
+  potholes_fair_max: 3          # > 3 potholes/km -> poor
+  large_pothole_cm: 30.0        # any pothole >= 30 cm -> poor
+  severe_rutting_cm: 2.5        # rutting >= 2.5 cm -> poor
+  edge_dropoff_hazard_cm: 7.5   # >= 7.5 cm drop-off triggers shoulder reconstruction flag
+
+rules:
+  - id: defect_surface_poor_pothole_count
+    condition: "potholes_per_km > 3"
+    derived_surface_condition: "poor"
+    reason: "More than 3 potholes/km indicates poor surface condition by rule"
+  - id: defect_surface_poor_large_pothole
+    condition: "max_pothole_cm >= 30"
+    derived_surface_condition: "poor"
+    reason: "Large pothole (>=30 cm) degrades effective surface condition to poor"
+  - id: defect_surface_poor_alligator_or_rutting
+    condition: "cracking_level == 'alligator' or rutting_depth_cm >= 2.5"
+    derived_surface_condition: "poor"
+    reason: "Alligator cracking or deep rutting (>=2.5 cm) indicates structural surface distress (poor)"
+  - id: defect_surface_fair
+    condition: "1 <= potholes_per_km <= 3 or cracking_level == 'some'"
+    derived_surface_condition: "fair"
+    reason: "1–3 potholes/km or moderate cracking maps to fair surface condition"
+  - id: defect_surface_good
+    condition: "potholes_per_km == 0 and cracking_level == 'none'"
+    derived_surface_condition: "good"
+    reason: "No potholes or cracking observed -> good surface condition"

@@ -1,20 +1,63 @@
-# Real-World Column Mapping Guide (iRAD / eDAR & UK STATS19)
+# Real-Data Column Mapping & Ingestion Guide (`iRAD / eDAR`, `UK STATS19`, `OSM`)
 
-Using real crash databases requires re-running `python -m ml.data_prep` after mapping raw exports to the canonical schema expected by `ml/features.py`.
+This project never fabricates unmapped columns. Any field absent from a real export is marked `available_in.<source>: false` in `config/feature_registry.yaml` and stays unstated (`NaN`) rather than being silently invented.
 
-## 1. Indian iRAD / eDAR Mapping
-| Canonical Column | iRAD / eDAR Source & Transformation |
-|---|---|
-| `stretch_id`, `year` | Segment road network into 0.5–3.0 km homogeneous chainage stretches (NH/SH/DR) per calendar year |
-| `road_class`, `lane_config`, `carriageway_width_m` | Road asset inventory / IRC:64 tier mapping (`single` 3.75 m, `intermediate` 5.5 m, `two_lane` 7.0 m, `four_lane_divided` 14.0 m) |
-| `posted_speed_limit_kmh`, `v85_speed_kmh` | Speed limit signage register + spot radar / probe-vehicle 85th percentile speed (leave `NaN` where unmeasured; `v85_speed_kmh_missing` flag handles it) |
-| `min_curve_radius_m`, `superelevation_pct`, `max_gradient_pct` | Compute curvature $R$ from centerline polyline coordinates ($R = 1/\kappa$) and gradient from DEM (SRTM/Cartosat); fall back to IRC design defaults tagged `Assumed` |
-| `light`, `weather`, `road_surface`, `primary_vehicle`, `cause` | Direct mapping from eDAR FIR / spot inspection fields (`night`, `rain`/`fog`, `wet`/`dry`, vehicle & primary cause codes) |
-| `has_chevrons`, `has_solar_studs`, `has_rumble_strips`, `has_speed_signs` | Road safety audit / intervention tracking register (`1` active that year, `0` otherwise) |
+## 1. India iRAD / eDAR YAML Mapper (`data_adapters/irad_edar.py`)
 
-## 2. UK STATS19 Mapping (Prototyping Path)
-- **Speed units:** STATS19 `speed_limit` is in **mph** — multiply by `1.60934` to convert to `posted_speed_limit_kmh` and filter to rural high-speed roads (`urban_or_rural_area == 2`, `speed_limit >= 40 mph`).
-- **Missing curve/width/traffic fields:** STATS19 does not directly provide curve radius, carriageway width, or AADT per crash row.
-  - **Keyword rules:** Extract `is_curve`, `street_lit`, and `village_crossing` flags from road/location descriptions (keywords like `bend`, `curve`, `turn`, `unlit`, `junction`, `village`).
-  - **Coordinates:** Where Easting/Northing or Lat/Lon are present, snap crashes to OpenStreetMap road segments and compute horizontal curve radius $R$ from sequential polyline bearings.
-  - **AADT:** Join DfT traffic count points to nearest road link, leaving unjoined segments as `NaN` so `aadt_missing` tracks imputation transparently.
+Create a YAML file declaring exact CSV header names from your state/MoRTH export:
+
+```yaml
+required_source_columns:
+  - StretchCode
+  - CrashYear
+  - RoadCategory
+  - SpeedLimitKmh
+
+column_map:
+  StretchCode: stretch_id
+  CrashYear: year
+  StateName: state
+  RoadCategory: road_class
+  TerrainType: terrain
+  SegmentLengthKm: length_km
+  SpeedLimitKmh: posted_speed_limit_kmh
+  CurveRadiusM: min_curve_radius_m
+  StreetLighting: street_lit
+  TotalCrashes: crashes_total
+  FatalCrashes: fatal_crashes
+  SeriousCrashes: serious_crashes
+  Fatalities: deaths
+  Injuries: injured
+
+value_maps:
+  road_class:
+    National Highway: NH
+    State Highway: SH
+    Major District Road: DR
+    ODR: DR
+  street_lit:
+    Yes: 1
+    No: 0
+```
+
+Load via:
+
+```python
+from pathlib import Path
+import pandas as pd
+from data_adapters.irad_edar import load_mapping_yaml, map_irad_edar_dataframe
+
+cfg = load_mapping_yaml(Path("my_irad_mapping.yaml"))
+df_canon = map_irad_edar_dataframe(pd.read_csv("irad_export.csv"), cfg)
+```
+
+## 2. UK DfT STATS19 Adapter (`data_adapters/stats19.py`)
+
+- Queries data.gov.uk CKAN API dynamically (`discover_stats19_urls()`) or reads downloaded CSVs placed in `data_raw/real/`.
+- Filters to `urban_or_rural_area == 2` and `speed_limit >= 50` mph (`mph -> km/h` via `1.60934`).
+- Aggregates crashes into `(first_road_class, first_road_number, 2 km OSGR grid)` stretches.
+- **Transfer limitation:** Do not deploy a UK-trained model onto Indian rural mixed-traffic roads without re-training on local iRAD/eDAR data.
+
+## 3. OpenStreetMap Polyline Curvature (`data_adapters/openstreetmap.py`)
+
+Computes `min_curve_radius_m` and `is_curve` using 3-point Menger circumradius along ordered `(lat, lon)` coordinates when coordinates exist in an external GIS table.

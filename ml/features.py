@@ -1,16 +1,23 @@
-"""Feature engineering, missing-data handling, scaling, and leakage prevention."""
+"""Variant-aware feature engineering driven by config/feature_registry.yaml."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
+import yaml
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY_PATH = ROOT / "config" / "feature_registry.yaml"
+
 TARGET_COL = "label_next_year_fatal_or_serious"
+VALID_VARIANTS = ("struct", "counts", "full")
+
 BANNED_COLUMNS = {
     "label_next_year_fatal_or_serious",
     "next_year_fatal_serious_crashes",
@@ -18,7 +25,8 @@ BANNED_COLUMNS = {
     "year",
 }
 
-RAW_NUMERIC_COLS = [
+# --- Column partitions per variant (fixes A6: M-struct has ZERO crash-outcome columns) ---
+STRUCT_RAW_NUMERIC_COLS = [
     "length_km",
     "carriageway_width_m",
     "shoulder_width_m",
@@ -33,12 +41,21 @@ RAW_NUMERIC_COLS = [
     "heavy_vehicle_share",
     "two_wheeler_share",
     "slow_vehicle_share",
+]
+
+COUNTS_EXTRA_NUMERIC_COLS = [
     "crashes_total",
     "fatal_crashes",
     "serious_crashes",
     "minor_crashes",
     "deaths",
     "injured",
+    "fatal_serious_crashes",
+    "crashes_prev_3y",
+    "fatal_serious_prev_3y",
+]
+
+FULL_EXTRA_NUMERIC_COLS = [
     "night_crashes",
     "wet_crashes",
     "fog_dust_crashes",
@@ -46,13 +63,25 @@ RAW_NUMERIC_COLS = [
     "pedestrian_crashes",
     "truck_bus_crashes",
     "overspeed_crashes",
-    "fatal_serious_crashes",
-    "crashes_prev_3y",
-    "fatal_serious_prev_3y",
 ]
 
-ENGINEERED_NUMERIC_COLS = [
+STRUCT_ENGINEERED_COLS = [
     "aadt_log1p",
+    "speed_gap",
+    "v85_over_limit",
+    "exposure",
+    "friction_index",
+    "rain_x_drainage",
+]
+
+COUNTS_EXTRA_ENGINEERED_COLS = [
+    "severity_rate",
+    "crash_density",
+    "crashes_per_exposure",
+    "trend_fs",
+]
+
+FULL_EXTRA_ENGINEERED_COLS = [
     "night_share",
     "wet_share",
     "overspeed_share",
@@ -60,15 +89,6 @@ ENGINEERED_NUMERIC_COLS = [
     "ped_share_crashes",
     "truck_bus_share_crashes",
     "fog_dust_share",
-    "severity_rate",
-    "crash_density",
-    "exposure",
-    "crashes_per_exposure",
-    "speed_gap",
-    "v85_over_limit",
-    "friction_index",
-    "trend_fs",
-    "rain_x_drainage",
     "wet_x_poor_surface",
 ]
 
@@ -114,8 +134,29 @@ CATEGORICAL_COLS = [
     "surface_condition",
 ]
 
+RAW_NUMERIC_COLS = STRUCT_RAW_NUMERIC_COLS + COUNTS_EXTRA_NUMERIC_COLS + FULL_EXTRA_NUMERIC_COLS
+ENGINEERED_NUMERIC_COLS = STRUCT_ENGINEERED_COLS + COUNTS_EXTRA_ENGINEERED_COLS + FULL_EXTRA_ENGINEERED_COLS
 ALL_NUMERIC_COLS = RAW_NUMERIC_COLS + ENGINEERED_NUMERIC_COLS
 ALL_PASSTHROUGH_BINARY_COLS = BINARY_COLS + MISSING_FLAG_COLS
+
+
+def get_variant_columns(variant: str) -> Tuple[List[str], List[str], List[str]]:
+    """Return (numeric_cols, passthrough_binary_cols, categorical_cols) for variant in {struct, counts, full}."""
+    if variant not in VALID_VARIANTS:
+        raise ValueError(f"Unknown variant '{variant}'. Must be one of {VALID_VARIANTS}.")
+    if variant == "struct":
+        num_cols = STRUCT_RAW_NUMERIC_COLS + STRUCT_ENGINEERED_COLS
+    elif variant == "counts":
+        num_cols = (
+            STRUCT_RAW_NUMERIC_COLS
+            + COUNTS_EXTRA_NUMERIC_COLS
+            + STRUCT_ENGINEERED_COLS
+            + COUNTS_EXTRA_ENGINEERED_COLS
+        )
+    else:
+        num_cols = ALL_NUMERIC_COLS
+    return num_cols, ALL_PASSTHROUGH_BINARY_COLS, CATEGORICAL_COLS
+
 
 FEATURE_LABELS: Dict[str, str] = {
     "length_km": "Stretch length (km)",
@@ -251,16 +292,21 @@ FEATURE_GROUP_MAP: Dict[str, str] = {
 
 
 class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
-    """Fit train-only medians, add missing flags, and compute engineered features."""
+    """Variant-aware feature engineer. Never touches crash-outcome columns in 'struct'."""
 
-    def __init__(self) -> None:
+    def __init__(self, variant: str = "full") -> None:
+        if variant not in VALID_VARIANTS:
+            raise ValueError(f"Invalid variant '{variant}'")
+        self.variant = variant
         self.medians_: Dict[str, float] = {}
         self.cat_modes_: Dict[str, str] = {}
 
     def fit(self, X: pd.DataFrame, y=None) -> "RoadFeatureEngineer":
         df = X.copy()
         self.medians_ = {}
-        for col in RAW_NUMERIC_COLS + ["aadt", "is_curve"]:
+        num_cols, _, _ = get_variant_columns(self.variant)
+        allowed_raw = [c for c in RAW_NUMERIC_COLS if c in num_cols]
+        for col in allowed_raw + ["aadt", "is_curve"]:
             if col in df.columns:
                 val = pd.to_numeric(df[col], errors="coerce").median()
                 self.medians_[col] = float(val) if np.isfinite(val) else 0.0
@@ -276,22 +322,30 @@ class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         df = X.copy()
+        num_cols, bin_cols, cat_cols = get_variant_columns(self.variant)
 
-        # Drop banned columns if present so no downstream step can touch them.
         drop_cols = [c for c in BANNED_COLUMNS if c in df.columns]
         if drop_cols:
             df = df.drop(columns=drop_cols)
 
-        # Record missingness indicators BEFORE median imputation.
-        # safe_speed_dry_kmh is intentionally excluded (blank on straights by design).
+        # Explicitly drop crash columns excluded by the active variant
+        if self.variant == "struct":
+            for c in COUNTS_EXTRA_NUMERIC_COLS + FULL_EXTRA_NUMERIC_COLS:
+                if c in df.columns:
+                    df = df.drop(columns=[c])
+        elif self.variant == "counts":
+            for c in FULL_EXTRA_NUMERIC_COLS:
+                if c in df.columns:
+                    df = df.drop(columns=[c])
+
         for col in IMPUTED_INDICATOR_COLS:
             if col in df.columns:
                 df[f"{col}_missing"] = df[col].isna().astype(float)
             else:
                 df[f"{col}_missing"] = 1.0
 
-        # Fill missing numeric values using train medians only.
-        for col in RAW_NUMERIC_COLS + ["aadt"]:
+        allowed_raw = [c for c in RAW_NUMERIC_COLS if c in num_cols]
+        for col in allowed_raw + ["aadt"]:
             if col in df.columns:
                 df[col] = pd.to_numeric(df[col], errors="coerce").fillna(
                     self.medians_.get(col, 0.0)
@@ -300,7 +354,6 @@ class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
                 df[col] = self.medians_.get(col, 0.0)
 
         if "is_curve" in df.columns:
-            # Infer is_curve from min_curve_radius_m if missing and radius is known
             is_curve_num = pd.to_numeric(df["is_curve"], errors="coerce")
             inferred_curve = (df["min_curve_radius_m"] < 500.0).astype(float)
             df["is_curve"] = is_curve_num.fillna(inferred_curve).astype(float)
@@ -310,7 +363,11 @@ class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
         if "safe_speed_dry_kmh" in df.columns:
             safe_dry = pd.to_numeric(df["safe_speed_dry_kmh"], errors="coerce").fillna(0.0)
         else:
-            safe_dry = pd.Series(0.0, index=df.index)
+            # Compute deterministic curve safe speed dry formula when missing so speed_gap works on ad-hoc cases
+            e_frac = np.clip(df["superelevation_pct"].to_numpy(dtype=float), 0.0, 10.0) / 100.0
+            r_val = np.maximum(df["min_curve_radius_m"].to_numpy(dtype=float), 15.0)
+            calc_dry = np.clip(np.sqrt(127.0 * r_val * (e_frac + 0.15)), 20.0, 120.0)
+            safe_dry = pd.Series(np.where(df["is_curve"].to_numpy() > 0.5, calc_dry, 0.0), index=df.index)
 
         for col in [
             "shoulder_paved",
@@ -330,42 +387,22 @@ class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
             else:
                 df[col] = 0.0
 
-        for col in CATEGORICAL_COLS:
+        for col in cat_cols:
             if col in df.columns:
                 df[col] = df[col].fillna(self.cat_modes_.get(col, "unknown")).astype(str)
             else:
                 df[col] = self.cat_modes_.get(col, "unknown")
 
-        # Engineered features (all from same-or-earlier-year columns).
-        crashes_denom = np.maximum(df["crashes_total"].to_numpy(dtype=float), 1.0)
+        # Structural engineered features (all variants)
         length_safe = np.maximum(df["length_km"].to_numpy(dtype=float), 0.1)
         aadt_safe = np.maximum(df["aadt"].to_numpy(dtype=float), 0.0)
-
         df["aadt_log1p"] = np.log1p(aadt_safe)
-        df["night_share"] = df["night_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["wet_share"] = df["wet_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["overspeed_share"] = df["overspeed_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["two_wheeler_share_crashes"] = (
-            df["two_wheeler_crashes"].to_numpy(dtype=float) / crashes_denom
-        )
-        df["ped_share_crashes"] = df["pedestrian_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["truck_bus_share_crashes"] = (
-            df["truck_bus_crashes"].to_numpy(dtype=float) / crashes_denom
-        )
-        df["fog_dust_share"] = df["fog_dust_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["severity_rate"] = df["fatal_serious_crashes"].to_numpy(dtype=float) / crashes_denom
-        df["crash_density"] = df["crashes_total"].to_numpy(dtype=float) / length_safe
         df["exposure"] = aadt_safe * length_safe
-        df["crashes_per_exposure"] = df["crashes_total"].to_numpy(dtype=float) / np.maximum(
-            df["exposure"].to_numpy(dtype=float) / 1000.0, 0.1
-        )
 
         is_curve_mask = (df["is_curve"].to_numpy(dtype=float) > 0.5) & (safe_dry.to_numpy() > 0.0)
         posted = df["posted_speed_limit_kmh"].to_numpy(dtype=float)
         df["speed_gap"] = np.where(is_curve_mask, posted - safe_dry.to_numpy(), 0.0)
-        df["limit_exceeds_safe_speed"] = (
-            is_curve_mask & (posted > safe_dry.to_numpy())
-        ).astype(float)
+        df["limit_exceeds_safe_speed"] = (is_curve_mask & (posted > safe_dry.to_numpy())).astype(float)
         df["v85_over_limit"] = df["v85_speed_kmh"].to_numpy(dtype=float) - posted
 
         df["unlit_village"] = (
@@ -383,39 +420,64 @@ class RoadFeatureEngineer(BaseEstimator, TransformerMixin):
             + df["two_wheeler_share"].to_numpy(dtype=float)
             + 2.0 * df["slow_vehicle_share"].to_numpy(dtype=float)
         ) / width_norm
-        df["trend_fs"] = (
-            df["fatal_serious_crashes"].to_numpy(dtype=float)
-            - df["fatal_serious_prev_3y"].to_numpy(dtype=float) / 3.0
-        )
         df["rain_x_drainage"] = (
             df["annual_rainfall_mm"].to_numpy(dtype=float)
             * df["drainage_poor"].to_numpy(dtype=float)
         )
-        df["wet_x_poor_surface"] = (
-            df["wet_share"].to_numpy(dtype=float)
-            * (df["surface_condition"] == "poor").to_numpy(dtype=float)
-        )
 
-        ordered_cols = ALL_NUMERIC_COLS + ALL_PASSTHROUGH_BINARY_COLS + CATEGORICAL_COLS
+        # Counts-variant engineered features
+        if self.variant in ("counts", "full"):
+            crashes_denom = np.maximum(df["crashes_total"].to_numpy(dtype=float), 1.0)
+            df["severity_rate"] = df["fatal_serious_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["crash_density"] = df["crashes_total"].to_numpy(dtype=float) / length_safe
+            df["crashes_per_exposure"] = df["crashes_total"].to_numpy(dtype=float) / np.maximum(
+                df["exposure"].to_numpy(dtype=float) / 1000.0, 0.1
+            )
+            df["trend_fs"] = (
+                df["fatal_serious_crashes"].to_numpy(dtype=float)
+                - df["fatal_serious_prev_3y"].to_numpy(dtype=float) / 3.0
+            )
+
+        # Full-variant engineered breakdown features
+        if self.variant == "full":
+            crashes_denom = np.maximum(df["crashes_total"].to_numpy(dtype=float), 1.0)
+            df["night_share"] = df["night_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["wet_share"] = df["wet_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["overspeed_share"] = df["overspeed_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["two_wheeler_share_crashes"] = (
+                df["two_wheeler_crashes"].to_numpy(dtype=float) / crashes_denom
+            )
+            df["ped_share_crashes"] = df["pedestrian_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["truck_bus_share_crashes"] = (
+                df["truck_bus_crashes"].to_numpy(dtype=float) / crashes_denom
+            )
+            df["fog_dust_share"] = df["fog_dust_crashes"].to_numpy(dtype=float) / crashes_denom
+            df["wet_x_poor_surface"] = (
+                df["wet_share"].to_numpy(dtype=float)
+                * (df["surface_condition"] == "poor").to_numpy(dtype=float)
+            )
+
+        ordered_cols = num_cols + bin_cols + cat_cols
         return df[ordered_cols]
 
 
-def build_preprocessor() -> Pipeline:
-    """Create the end-to-end feature engineering + scaling + one-hot pipeline."""
+def build_preprocessor(variant: str = "full") -> Pipeline:
+    """Create variant-specific feature engineering + scaling + one-hot pipeline."""
+    num_cols, bin_cols, cat_cols = get_variant_columns(variant)
     col_tx = ColumnTransformer(
         transformers=[
-            ("num", StandardScaler(), ALL_NUMERIC_COLS),
-            ("bin", "passthrough", ALL_PASSTHROUGH_BINARY_COLS),
+            ("num", StandardScaler(), num_cols),
+            ("bin", "passthrough", bin_cols),
             (
                 "cat",
                 OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                CATEGORICAL_COLS,
+                cat_cols,
             ),
         ],
         remainder="drop",
         verbose_feature_names_out=False,
     )
-    return Pipeline([("engineer", RoadFeatureEngineer()), ("ct", col_tx)])
+    return Pipeline([("engineer", RoadFeatureEngineer(variant=variant)), ("ct", col_tx)])
 
 
 def get_feature_metadata(preprocessor: Pipeline) -> Tuple[List[str], Dict[str, str], Dict[str, str]]:

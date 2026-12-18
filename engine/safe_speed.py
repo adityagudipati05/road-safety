@@ -8,7 +8,7 @@ from typing import Any, Dict
 
 import yaml
 
-from engine.utils import as_bool, as_float
+from engine.utils import as_bool, as_float, is_missing
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG_PATH = ROOT / "config" / "safespeed.yaml"
@@ -49,20 +49,30 @@ def compute_safe_speed_profile(
     mode_norm = "wet" if mode in ("monsoon", "wet", "rain") else "dry"
     veh_cfg = cfg["vehicles"].get(vehicle, cfg["vehicles"]["car"])
 
-    posted = as_float(stretch.get("posted_speed_limit_kmh"), 60.0)
-    is_curve = as_bool(stretch.get("is_curve"), False)
-    radius = stretch.get("min_curve_radius_m")
-    if radius is not None and not (isinstance(radius, float) and math.isnan(radius)):
-        radius_val = float(radius)
+    if is_missing(stretch.get("posted_speed_limit_kmh")):
+        return {"status": "needs_input", "missing": ["posted_speed_limit_kmh"]}
+
+    posted = float(stretch["posted_speed_limit_kmh"])
+    radius_raw = stretch.get("min_curve_radius_m")
+    is_curve_raw = stretch.get("is_curve")
+
+    if is_missing(radius_raw) and is_missing(is_curve_raw):
+        return {"status": "needs_input", "missing": ["min_curve_radius_m or is_curve"]}
+
+    is_curve = as_bool(is_curve_raw, False)
+    if not is_missing(radius_raw):
+        radius_val = float(radius_raw)
         if radius_val < float(cfg["curve_radius_threshold_m"]):
             is_curve = True
+    elif is_curve:
+        return {"status": "needs_input", "missing": ["min_curve_radius_m"]}
     else:
-        radius_val = 250.0 if is_curve else 1500.0
+        radius_val = 2000.0
 
     e_pct = stretch.get("superelevation_pct")
-    e_val = float(e_pct) if (e_pct is not None and not (isinstance(e_pct, float) and math.isnan(e_pct))) else (5.0 if is_curve else 2.5)
+    e_val = float(e_pct) if not is_missing(e_pct) else (5.0 if is_curve else 2.5)
     grad = stretch.get("max_gradient_pct")
-    grad_val = float(grad) if (grad is not None and not (isinstance(grad, float) and math.isnan(grad))) else 1.5
+    grad_val = float(grad) if not is_missing(grad) else 1.5
     village = as_bool(stretch.get("village_crossing"), False)
 
     base_f = float(cfg["friction"][mode_norm])

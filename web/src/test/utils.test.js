@@ -1,21 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { formatINR, formatLakhs, riskColor, riskLevelLabel } from '../utils/format.js';
+import { formatINR, formatLakhs, riskBand, riskColor, riskLevelLabel, TAG_STYLES } from '../utils/format.js';
 import { buildScatterCaption, buildWhatIfCaption, verifyCaptionNumbers } from '../utils/captions.js';
 
-describe('format utils', () => {
+describe('format utils & Part 3 token bands', () => {
   it('formats INR and Lakhs accurately', () => {
     expect(formatINR(1000000)).toBe('₹10.00 L');
     expect(formatINR(42000)).toBe('₹42,000');
     expect(formatLakhs(250000)).toBe('₹2.50 L');
   });
 
-  it('maps risk score colors and labels without relying on color alone', () => {
-    expect(riskColor(88)).toBe('#E5484D');
-    expect(riskLevelLabel(88)).toBe('High Risk');
-    expect(riskColor(65)).toBe('#E8B923');
-    expect(riskLevelLabel(65)).toBe('Elevated');
-    expect(riskColor(30)).toBe('#9CA3AF');
-    expect(riskLevelLabel(30)).toBe('Moderate / Low');
+  it('maps risk score to CSS var tokens and descriptive labels', () => {
+    expect(riskColor(88)).toBe('var(--red)');
+    expect(riskLevelLabel(88)).toBe('Very High Risk');
+    expect(riskColor(65)).toBe('var(--orange)');
+    expect(riskLevelLabel(65)).toBe('High Risk');
+    expect(riskColor(45)).toBe('var(--amber)');
+    expect(riskLevelLabel(45)).toBe('Moderate Risk');
+    expect(riskColor(20)).toBe('var(--teal)');
+    expect(riskLevelLabel(20)).toBe('Low Risk');
+  });
+
+  it('respects configurable thresholds for risk bands', () => {
+    const custom = { risk_bands: { low_max: 29, moderate_max: 49, high_max: 69 } };
+    expect(riskBand(72, custom).band).toBe('very_high');
+    expect(riskBand(35, custom).band).toBe('moderate');
+  });
+
+  it('exposes all provenance styles using semantic tokens', () => {
+    for (const tag of ['Stated', 'Inferred', 'Imputed', 'Calculated', 'Assumed', 'Suggested', 'Model', 'Unknown']) {
+      expect(TAG_STYLES[tag]).toBeTruthy();
+      expect(TAG_STYLES[tag]).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
+    }
   });
 });
 

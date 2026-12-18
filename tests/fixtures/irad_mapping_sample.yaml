@@ -1,0 +1,24 @@
+required_source_columns:
+  - StretchCode
+  - CrashYear
+  - RoadCategory
+  - SpeedLimitKmh
+
+column_map:
+  StretchCode: stretch_id
+  CrashYear: year
+  StateName: state
+  RoadCategory: road_class
+  SegmentLengthKm: length_km
+  SpeedLimitKmh: posted_speed_limit_kmh
+  StreetLighting: street_lit
+  TotalCrashes: crashes_total
+  FatalCrashes: fatal_crashes
+
+value_maps:
+  road_class:
+    National Highway: NH
+    State Highway: SH
+  street_lit:
+    Yes: 1
+    No: 0

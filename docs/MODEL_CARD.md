@@ -1,28 +1,43 @@
-# Model Card — Road Safety Digital Twin
+# Model Card — Road Safety Digital Twin (`v2.0-3variants-seed2026`)
 
-## 1. Model Details
-- **Primary Model:** Hybrid PyTorch MLP + Stage-B L2 Logistic Regression + Validation-Year Isotonic Calibrator (`HybridPipeline`).
-- **Comparators:** Naive History Baseline (`fatal_serious_prev_3y`), Baseline L2 Logistic Regression, XGBoost (`tree_method="hist"`, `aucpr`), and Hybrid NN+L2 + Skip Connection.
-- **Second Model (`ml/severity_model.py`):** Crash-level severity classifier predicting $P(\text{Fatal or Serious} \mid \text{Crash Conditions})$ using L2 Logistic Regression + HistGradientBoosting comparator on 54,014 crash records.
-- **Seed & Split:** Seed `2026`. Train `2016–2021` (54,000 rows), Val `2022` (9,000 rows), Test `2023–2024` (18,000 rows).
+## 1. Overview & Variant Architecture
+Every user case is routed dynamically to one of three temporally split model variants trained on `2016–2021`, validated/calibrated on `2022`, and benchmarked on `2023–2024` (`18,000` stretch-year test rows, positive rate `21.62%`):
 
-## 2. Quantitative Results (Measured on Synthetic Test Split 2023–2024)
-Test positive rate: **21.62%** (`3,892 / 18,000`). 95% confidence intervals computed via 1,000 stretch-cluster bootstrap resamples.
+| Variant | Inputs Allowed | Serving Champion (by Val AP) | Runner-Up |
+|---|---|---|---|
+| **M-struct** (77 features) | Structural, geometry, exposure, roadside & existing treatments ONLY (**zero crash counts or history**) | **XGBoost** | Hybrid NN+L2 (`0.5109` AP) |
+| **M-counts** (90 features) | M-struct + aggregate crash/fatal/serious counts & 3-yr totals | **Hybrid NN+L2 + Skip** | XGBoost / L2-LR |
+| **M-full** (105 features) | Full structural + crash counts + night/wet/fog/vehicle shares | **Hybrid NN+L2** (3-seed MLP ensemble) | XGBoost / Hybrid+Skip |
 
-| Model | Val AP | Test AP (95% CI) | ROC-AUC | Recall@Top-10% (95% CI) | Precision@10% | Brier | Log-Loss |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **XGBoost** | 0.5959 | **0.5879** [0.5698, 0.6057] | **0.8126** | **0.3245** [0.3130, 0.3352] | **0.7017** | 0.1790 | 0.5354 |
-| **Baseline L2-LR** | 0.5906 | 0.5839 [0.5657, 0.6013] | 0.8108 | 0.3214 [0.3104, 0.3321] | 0.6950 | 0.1804 | 0.5432 |
-| **Hybrid NN+L2 (Isotonic Cal.)** | 0.5796 | 0.5645 [0.5464, 0.5821] | 0.8092 | 0.3150 [0.3052, 0.3274] | 0.6811 | **0.1283** | **0.4097** |
-| **Hybrid NN+L2 + Skip** | 0.5742 | 0.5563 [0.5385, 0.5747] | 0.8039 | 0.3119 [0.3012, 0.3234] | 0.6744 | 0.1301 | 0.4144 |
-| **History Baseline (`prev_3y`)** | 0.4573 | 0.4705 [0.4526, 0.4879] | 0.7339 | 0.2986 [0.2880, 0.3091] | 0.6456 | 0.1393 | 0.4444 |
+## 2. Temporal Test Metrics & Ablation (`2023–2024`, 1,000-Stretch Cluster Bootstrap 95% CIs)
+Naive history baseline (`fatal_serious_prev_3y`): Test AP = `0.4705`, ROC-AUC = `0.7339`, Recall@Top-10% = `0.2986`, Precision@10% = `0.6456`, Brier = `0.1393`, Log-Loss = `0.4444`.
 
-- **MLP Training:** Winning architecture `(64, 32)`, `dropout=0.3`, `lr=0.001`, early stopping at **epoch 14** (`val_loss = 0.8805`, Stage-A `val_AP = 0.5936`).
-- **Calibration Impact:** Validation-year isotonic calibration reduced Hybrid NN+L2 validation Brier score from `0.1729` to `0.1194` (and test Brier to `0.1283`, lowest of all models).
-- **Severity Model (54,014 crashes, 61.76% fatal/serious):** L2-LR test AP = **0.6732** (AUC `0.5589`, Brier `0.2329`); HGB comparator test AP = `0.6660`.
+| Variant | Champion | Test AP (95% CI) | ROC-AUC | Recall@10% (95% CI) | Precision@10% | Brier | Log-Loss |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **M-struct** | XGBoost | **0.5383** [0.5205, 0.5563] | 0.7995 | 0.3037 [0.2931, 0.3152] | 0.6567 | 0.1319 | 0.4189 |
+| **M-counts** | Hybrid NN+L2 + Skip | **0.5745** [0.5557, 0.5921] | 0.8110 | 0.3225 [0.3115, 0.3330] | 0.6972 | **0.1277** | **0.4081** |
+| **M-full** | Hybrid NN+L2 | **0.5694** [0.5505, 0.5869] | 0.8109 | 0.3178 [0.3087, 0.3297] | 0.6872 | **0.1277** | 0.4090 |
 
-## 3. Honest Assessment & Where It Fails
-1. **XGBoost & Baseline LR edge out Hybrid NN+L2 on ranking AP:** On this synthetic tabular dataset, XGBoost (`0.5879`) and Baseline L2-LR (`0.5839`) outperform Hybrid NN+L2 (`0.5645`) by ~0.02 AP, while calibrated Hybrid achieves the best probability calibration (Brier `0.1283`).
-2. **All ML models substantially beat naive crash history:** +0.094 to +0.117 AP over ranking by `fatal_serious_prev_3y` (`0.4705`), proving geometric and exposure features add value beyond simple black-spot counts.
-3. **Synthetic data caveats:** Treatment effects in the data generator (chevrons -25% curve night crashes, studs -12% night, signs -5%, rumble -8%) cannot be validated as real causal effects from this dataset. All treatment reductions in `config/fixes.yaml` remain tagged `Assumed`.
-4. **Overdispersion & Follow-up noise:** Persistent stretch-level risk (`u` in `generate_dataset.py`) dominates multi-year risk; single-stretch DiD follow-up checks have small-sample noise and regression-to-the-mean risk.
+## 3. Subgroup & Temporal Stability (Test `2023–2024` Champion AP)
+
+| Breakdown | Segment | M-struct AP | M-counts AP | M-full AP | Sample n |
+|---|---|---:|---:|---:|---:|
+| **Road Class** | NH | 0.6395 | 0.6827 | 0.6772 | 5,548 |
+| **Road Class** | SH | 0.3913 | 0.4286 | 0.4224 | 5,332 |
+| **Road Class** | DR | 0.1161 | 0.1233 | 0.1203 | 7,120 |
+| **Terrain** | Plain | 0.5498 | 0.5877 | 0.5824 | 12,386 |
+| **Terrain** | Rolling | 0.5452 | 0.5781 | 0.5752 | 3,610 |
+| **Terrain** | Hilly | 0.4425 | 0.4717 | 0.4666 | 2,004 |
+| **Year** | 2023 | 0.5429 | 0.5743 | 0.5695 | 9,000 |
+| **Year** | 2024 | 0.5337 | 0.5754 | 0.5706 | 9,000 |
+
+- **Multi-seed MLP + Skip Improvement:** With 3-seed ensembling, label smoothing, and skip concatenation, **Hybrid NN+L2 + Skip** (`M-counts`, AP `0.5745`, Brier `0.1277`) and **Hybrid NN+L2** (`M-full`, AP `0.5694`, Brier `0.1277`) earned champion validation AP, while **XGBoost** led structural cold-start (`M-struct`, AP `0.5383` vs Hybrid `0.5109`).
+
+## 4. Second & Third Models (`ml/severity_model.py` & `ml/season_model.py`)
+- **Severity Model:** Trained on `54,014` crashes (`61.76%` fatal/serious); L2-LR test AP = **0.6732** (`ROC-AUC=0.5589`, `Brier=0.2329`). Unstated weather/light/vehicle parameters are marginalised across matching training crash records (`matched_n` reported).
+- **Season / Monsoon Model:** Poisson regression on `wet_crashes` plus empirical 75th-percentile rainfall & wet-share shift per `road_class` (`tags: Model`), eliminating hand-tuned monsoon constants.
+
+## 5. OOD Policy, Limitations & Intended Use
+- **Intended Use:** Decision support for highway safety engineers prioritizing low-cost black-spot & corridor interventions; **not** a structural pavement design tool.
+- **OOD Policy (`ml/thresholds.py`, `ml/imputer.py`):** Cases outside 1st/99th training percentiles or exceeding the 95th-percentile validation kNN distance (`k=10` in scaled space) receive explicit OOD flags and a mandatory **Low** confidence downgrade.
+- **Transfer Warning:** Synthetic or UK STATS19 models cannot represent Indian mixed rural traffic (two-wheelers, tractors, unprotected village crossings) without retraining on real local iRAD/eDAR data.

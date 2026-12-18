@@ -1,4 +1,4 @@
-"""Phase 2 model tests: determinism, calibration, evaluation output, severity predictions."""
+"""Phase 2 model tests: 3 variants, registry, determinism, calibration, severity, season."""
 
 import json
 from pathlib import Path
@@ -7,33 +7,39 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from ml.features import VALID_VARIANTS
 from ml.severity_model import predict_crash_severity
 
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = ROOT / "artifacts"
 
 
-def test_metrics_and_curves_exist():
-    metrics_path = ARTIFACTS_DIR / "metrics.json"
-    curve_path = ARTIFACTS_DIR / "training_curve.json"
-    search_path = ARTIFACTS_DIR / "nn_search.csv"
-    assert metrics_path.exists()
-    assert curve_path.exists()
-    assert search_path.exists()
+def test_registry_and_variant_metrics_exist():
+    reg_path = ARTIFACTS_DIR / "model_registry.json"
+    prov_path = ARTIFACTS_DIR / "data_provenance.json"
+    thresh_path = ARTIFACTS_DIR / "derived_thresholds.json"
+    assert reg_path.exists()
+    assert prov_path.exists()
+    assert thresh_path.exists()
+    assert (ARTIFACTS_DIR / "season_model.joblib").exists()
 
-    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    for name in ["History Baseline", "Baseline L2-LR", "XGBoost", "Hybrid NN+L2"]:
-        assert name in metrics["models"]
-        assert 0.0 < metrics["models"][name]["test"]["ap"] < 1.0
-        assert len(metrics["models"][name]["test"]["ap_ci95"]) == 2
-
-    curve = json.loads(curve_path.read_text(encoding="utf-8"))
-    assert curve["early_stopping_epoch"] >= 1
-    assert len(curve["epochs"]) >= curve["early_stopping_epoch"]
+    reg = json.loads(reg_path.read_text(encoding="utf-8"))
+    hist_ap = reg["history_baseline_test"]["ap"]
+    for v in VALID_VARIANTS:
+        vdir = ARTIFACTS_DIR / "variants" / v
+        assert (vdir / "metrics.json").exists()
+        assert (vdir / "ood_stats.joblib").exists()
+        m = json.loads((vdir / "metrics.json").read_text(encoding="utf-8"))
+        for model_name in ["History Baseline", "Baseline L2-LR", "XGBoost", "Hybrid NN+L2"]:
+            assert model_name in m["models"]
+            assert 0.0 < m["models"][model_name]["test"]["ap"] < 1.0
+        # Full and counts must clearly outperform naive history baseline
+        if v in ("counts", "full"):
+            assert reg["variants"][v]["test_metrics"]["ap"] > hist_ap
 
 
 def test_hybrid_pipeline_determinism():
-    pipe = joblib.load(ARTIFACTS_DIR / "hybrid_pipeline.joblib")
+    pipe = joblib.load(ARTIFACTS_DIR / "variants" / "full" / "hybrid_pipeline.joblib")
     df = pd.read_csv(ROOT / "data_raw" / "stretch_year_dataset.csv").tail(20)
     p1, s1 = pipe.score_stretches(df)
     p2, s2 = pipe.score_stretches(df)
@@ -43,7 +49,7 @@ def test_hybrid_pipeline_determinism():
     assert np.all((s1 >= 0) & (s1 <= 100))
 
 
-def test_severity_model_inference():
+def test_severity_model_marginalisation_and_ordering():
     bundle = joblib.load(ARTIFACTS_DIR / "severity_model.joblib")
     night_wet = predict_crash_severity(
         bundle,
@@ -70,3 +76,9 @@ def test_severity_model_inference():
         },
     )
     assert night_wet["prob_fatal_or_serious"] > day_dry["prob_fatal_or_serious"]
+
+    # When conditions are unstated, must marginalise over empirical crash pool (no silent defaults)
+    marginal = predict_crash_severity(bundle, {"road_class": "NH"})
+    assert marginal["matched_n"] >= 30
+    assert len(marginal["marginalized_over"]) >= 4
+    assert "Averaged over unstated conditions" in marginal["marginalization_note"]

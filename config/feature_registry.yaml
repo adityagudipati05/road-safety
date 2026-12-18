@@ -1,0 +1,978 @@
+# Single source of truth for all intake, ML, rule, and context fields.
+# Consumed by: ml/features.py, nlp/field_registry.py, nlp/extractor.py,
+# engine/validator.py, engine/readiness.py, and web guided-intake forms.
+
+version: 1
+
+sections:
+  A: "Identity & Place"
+  B: "Cross-Section"
+  C: "Geometry"
+  D: "Speed & Enforcement"
+  E: "Roadside & Road Users"
+  F: "Surface & Defects"
+  G: "Lighting & Night Visibility"
+  H: "Traffic"
+  I: "Environment"
+  J: "Existing Treatments"
+  K: "Crash History"
+  L: "Conditions to Evaluate"
+  M: "Budget & Constraints"
+
+fields:
+  # --- A. Identity & Place ---
+  - name: stretch_label
+    section: A
+    tier: optional
+    role: context
+    type: string
+    unit: null
+    question_text:
+      en: "What road or location name should I label this stretch with?"
+      hi: "इस सड़क खंड को किस नाम या स्थान से चिह्नित करें?"
+      te: "ఈ రహదారి విభాగానికి ఏ పేరు లేదా ప్రాంతం గుర్తు పెట్టాలి?"
+    extraction_hints: "near Nalgonda, NH-44 km 14, village road name"
+    tabs: [case_summary, twin, work_order]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: state
+    section: A
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["Andhra Pradesh", "Bihar", "Gujarat", "Himachal Pradesh", "Karnataka", "Madhya Pradesh", "Maharashtra", "Odisha", "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal"]
+    unit: null
+    question_text:
+      en: "Which Indian state is this road stretch in?"
+      hi: "यह सड़क खंड किस राज्य में है?"
+      te: "ఈ రహదారి ఏ రాష్ట్రంలో ఉంది?"
+    extraction_hints: "state name or well-known district/city mapped to state (e.g. Nalgonda -> Telangana)"
+    tabs: [risk_reasons, fixes_cost]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: district
+    section: A
+    tier: optional
+    role: context
+    type: string
+    unit: null
+    question_text:
+      en: "Which district is it in?"
+      hi: "यह किस जिले में है?"
+      te: "ఇది ఏ జిల్లాలో ఉంది?"
+    extraction_hints: "district name"
+    tabs: [case_summary, work_order]
+    available_in: {synthetic: false, stats19: true, irad_edar: true}
+
+  - name: road_class
+    section: A
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["NH", "SH", "DR"]
+    unit: null
+    question_text:
+      en: "What class of road is it — National Highway (NH), State Highway (SH), or District/Rural Road (DR)?"
+      hi: "यह कौन सी सड़क श्रेणी है — राष्ट्रीय राजमार्ग (NH), राज्य राजमार्ग (SH), या जिला/ग्रामीण सड़क (DR)?"
+      te: "ఇది ఏ రకం రహదారి — నేషనల్ హైవే (NH), స్టేట్ హైవే (SH), లేదా జిల్లా/గ్రామీణ రోడ్డు (DR)?"
+    extraction_hints: "NH, national highway, SH, state highway, DR, MDR, ODR, district road, village road"
+    tabs: [risk_reasons, surface_defects, fixes_cost]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: length_km
+    section: A
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.1
+    max: 50.0
+    unit: "km"
+    question_text:
+      en: "Roughly how long is this stretch in km (or metres)?"
+      hi: "इस सड़क खंड की लंबाई लगभग कितने किमी (या मीटर) है?"
+      te: "ఈ రహదారి విభాగం పొడవు సుమారు ఎన్ని కిలోమీటర్లు (లేదా మీటర్లు)?"
+    extraction_hints: "4 km, 800 m, 1.5 kilometres"
+    tabs: [risk_reasons, night_visibility, fixes_cost, budget]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  # --- B. Cross-Section ---
+  - name: lane_config
+    section: B
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["single", "intermediate", "two_lane", "four_lane_divided"]
+    unit: null
+    question_text:
+      en: "What is the lane layout — single lane (3.75 m), intermediate (5.5 m), two-lane (7 m), or four-lane divided?"
+      hi: "लेन की व्यवस्था क्या है — सिंगल लेन, इंटरमीडिएट (5.5 मी), टू-लेन (7 मी), या फोर-लेन डिवाइडेड?"
+      te: "లేన్ అమరిక ఏమిటి — సింగిల్ లేన్, ఇంటర్మీడియట్ (5.5 మీ), టూ-లేన్ (7 మీ), లేదా ఫోర్-లేన్?"
+    extraction_hints: "single lane, intermediate lane, 2 lane, two-lane undivided, 4 lane divided"
+    tabs: [risk_reasons, twin, night_visibility]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: carriageway_width_m
+    section: B
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 2.5
+    max: 14.0
+    unit: "m"
+    question_text:
+      en: "What is the paved carriageway width in metres (e.g. 3.75 m, 5.5 m, 7 m)?"
+      hi: "पक्की सड़क की चौड़ाई कितने मीटर है?"
+      te: "రోడ్డు వెడల్పు ఎన్ని మీటర్లు?"
+    extraction_hints: "7 m wide, 5.5 metre tarmac, 24 ft"
+    tabs: [risk_reasons, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: shoulder_width_m
+    section: B
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 4.0
+    unit: "m"
+    question_text:
+      en: "How wide are the roadside shoulders (in metres, or none)?"
+      hi: "सड़क के किनारे शोल्डर की चौड़ाई कितनी है?"
+      te: "రోడ్డు పక్కన షోల్డర్ వెడల్పు ఎంత?"
+    extraction_hints: "1.5 m shoulder, narrow shoulder, no shoulder"
+    tabs: [twin, vru]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: shoulder_paved
+    section: B
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Are the shoulders paved or unpaved/earthen?"
+      hi: "क्या शोल्डर पक्के हैं या कच्चे/मिट्टी के?"
+      te: "షోల్డర్లు పక్కాగా ఉన్నాయా లేక మట్టివా?"
+    extraction_hints: "paved shoulder, earthen shoulder, kachha shoulder, mud shoulder"
+    tabs: [twin, vru, fixes_cost]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: edge_dropoff_cm
+    section: B
+    tier: optional
+    role: rule_input
+    type: float
+    min: 0.0
+    max: 40.0
+    unit: "cm"
+    question_text:
+      en: "Is there an edge drop-off from tarmac to shoulder (roughly how many cm)?"
+      hi: "क्या सड़क के किनारे और शोल्डर के बीच ऊंचाई का अंतर (एज ड्रॉप) है?"
+      te: "రోడ్డు అంచుకు మరియు షోల్డర్ మధ్య ఎత్తు వ్యత్యాసం ఉందా?"
+    extraction_hints: "edge drop, broken edge, 10 cm drop"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  # --- C. Geometry ---
+  - name: terrain
+    section: C
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["plain", "rolling", "hilly"]
+    unit: null
+    question_text:
+      en: "What is the terrain — plain/flat, rolling, or hilly/ghat?"
+      hi: "इलाका कैसा है — समतल (प्लेन), लहरदार (रोलिंग), या पहाड़ी/घाट?"
+      te: "ప్రాంతం ఎలా ఉంటుంది — మైదానం (ప్లెయిన్), ఎగుడుదిగుడు (రోలింగ్), లేదా కొండ/ఘాట్?"
+    extraction_hints: "plain, flat, rolling, hilly, ghat, mountain"
+    tabs: [risk_reasons, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: is_curve
+    section: C
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Does this stretch have a curve/bend, or is it all straight?"
+      hi: "क्या इस खंड में मोड़/वक्र है, या पूरी सड़क सीधी है?"
+      te: "ఈ విభాగంలో మలుపు ఉందా, లేక అంతా నేరుగా ఉందా?"
+    extraction_hints: "sharp bend, curve, hairpin, turn, all straight, straight road"
+    tabs: [risk_reasons, night_visibility, safe_speed, simulation, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: min_curve_radius_m
+    section: C
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 15.0
+    max: 6000.0
+    unit: "m"
+    question_text:
+      en: "If there is a curve, roughly what is its radius in metres (e.g. 120 m, 250 m), or is it all straight?"
+      hi: "यदि मोड़ है तो उसकी त्रिज्या (रेडियस) लगभग कितने मीटर है, या क्या सड़क सीधी है?"
+      te: "మలుపు ఉంటే దాని వ్యాసార్థం (రేడియస్) సుమారు ఎన్ని మీటర్లు, లేదా రోడ్డు నేరుగా ఉందా?"
+    extraction_hints: "radius 150 m, R=120m, sharp bend (hint)"
+    tabs: [safe_speed, night_visibility, twin, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: superelevation_pct
+    section: C
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 10.0
+    unit: "%"
+    question_text:
+      en: "Do you know the curve banking / superelevation % (typically 2.5% to 7%)?"
+      hi: "क्या मोड़ पर बैंकिंग / सुपरएलिवेशन % ज्ञात है?"
+      te: "మలుపు వద్ద బ్యాంకింగ్ / సూపర్‌ఎలివేషన్ % తెలుసా?"
+    extraction_hints: "banking 5%, superelevation 7%"
+    tabs: [safe_speed, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  - name: max_gradient_pct
+    section: C
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 15.0
+    unit: "%"
+    question_text:
+      en: "Is there a steep slope/gradient (approx % or gentle/steep)?"
+      hi: "क्या सड़क पर तीखी ढलान है (लगभग कितने %)?"
+      te: "రోడ్డుపై వాలు/ఎత్తు ఎంత % వరకు ఉంటుంది?"
+    extraction_hints: "6% grade, steep downhill, gentle slope"
+    tabs: [twin, safe_speed]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: blind_crest
+    section: C
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Is there a blind crest / small hill top where oncoming headlights or hazards are hidden?"
+      hi: "क्या कोई ब्लाइंड क्रेस्ट/छोटी चढ़ाई है जहाँ सामने से आने वाली गाड़ियाँ या खतरा छिप जाता है?"
+      te: "ఎదురుగా వచ్చే వాహనాలు లేదా ప్రమాదం కనిపించని బ్లైండ్ క్రెస్ట్/చిన్న గుట్ట ఉందా?"
+    extraction_hints: "blind crest, crest, dip, hidden oncoming, glare at crest"
+    tabs: [night_visibility, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  # --- D. Speed & Enforcement ---
+  - name: posted_speed_limit_kmh
+    section: D
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 20.0
+    max: 120.0
+    unit: "km/h"
+    question_text:
+      en: "What is the posted speed limit in km/h?"
+      hi: "निर्धारित गति सीमा (स्पीड लिमिट) कितने किमी/घंटा है?"
+      te: "పోస్టెడ్ స్పీడ్ లిమిట్ గంటకు ఎన్ని కిలోమీటర్లు?"
+    extraction_hints: "limit is 80, 60 km/h, 50 mph"
+    tabs: [risk_reasons, safe_speed, simulation, fixes_cost]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: v85_speed_kmh
+    section: D
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 20.0
+    max: 130.0
+    unit: "km/h"
+    question_text:
+      en: "At what speed do fast vehicles actually travel here (observed/85th percentile km/h)?"
+      hi: "यहाँ गाड़ियाँ वास्तव में किस गति से चलती हैं (किमी/घंटा)?"
+      te: "ఇక్కడ వాహనాలు వాస్తవంగా ఏ వేగంతో వెళ్తుంటాయి (km/h)?"
+    extraction_hints: "vehicles go 90 km/h, observed speed 75"
+    tabs: [risk_reasons, night_visibility]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  - name: enforcement_type
+    section: D
+    tier: optional
+    role: context
+    type: enum
+    allowed: ["none", "patrol", "camera"]
+    unit: null
+    question_text:
+      en: "Is there any speed enforcement (camera, patrol, or none)?"
+      hi: "क्या कोई गति नियंत्रण प्रवर्तन है (कैमरा, गश्त, या कोई नहीं)?"
+      te: "ఇక్కడ స్పీడ్ ఎన్‌ఫోర్స్‌మెంట్ (కెమెరా, పెట్రోల్, లేదా ఏమీ లేదు) ఉందా?"
+    extraction_hints: "speed camera, police patrol, no enforcement"
+    tabs: [case_summary]
+    available_in: {synthetic: false, stats19: false, irad_edar: true}
+
+  # --- E. Roadside & Road Users ---
+  - name: junction_count
+    section: E
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: int
+    min: 0
+    max: 30
+    unit: "count"
+    question_text:
+      en: "How many junctions or side-road intersections are on this stretch?"
+      hi: "इस खंड पर कितने चौराहे या साइड-रोड जंक्शन हैं?"
+      te: "ఈ విభాగంలో ఎన్ని జంక్షన్లు లేదా పక్క రోడ్ల కూడళ్లు ఉన్నాయి?"
+    extraction_hints: "2 junctions, 3 intersections, T-junction"
+    tabs: [risk_reasons, vru, fixes_cost]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: village_crossing
+    section: E
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Does the road pass through a village crossing or settlement?"
+      hi: "क्या यह सड़क किसी गाँव या बस्ती से होकर गुजरती है?"
+      te: "ఈ రోడ్డు గ్రామం లేదా నివాస ప్రాంతం గుండా వెళ్తుందా?"
+    extraction_hints: "village crossing, settlement, habitation, market area"
+    tabs: [risk_reasons, vru, safe_speed, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: school_or_market_nearby
+    section: E
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Is there a school, market, or busy bus stop right alongside the road?"
+      hi: "क्या सड़क के पास कोई स्कूल, बाज़ार या व्यस्त बस स्टॉप है?"
+      te: "రోడ్డు పక్కనే స్కూల్, మార్కెట్ లేదా రద్దీ బస్ స్టాప్ ఉందా?"
+    extraction_hints: "school, market, haat, bus stop, kids crossing"
+    tabs: [vru, safe_speed]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: two_wheeler_share
+    section: E
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 0.95
+    unit: "share"
+    question_text:
+      en: "Roughly what share of traffic is two-wheelers (e.g. 30%, 50%, or low/medium/high)?"
+      hi: "यातायात में दोपहिया वाहनों का हिस्सा लगभग कितना है?"
+      te: "ట్రాఫిక్‌లో టూ-వీలర్ల వాటా సుమారు ఎంత?"
+    extraction_hints: "lots of bikes, 40% two wheelers"
+    tabs: [vru, surface_defects]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  - name: slow_vehicle_share
+    section: E
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 0.60
+    unit: "share"
+    question_text:
+      en: "Are there slow vehicles like tractors, bullock carts, or autos mixing with fast traffic?"
+      hi: "क्या तेज़ वाहनों के साथ ट्रैक्टर, बैलगाड़ी या धीमे वाहन भी चलते हैं?"
+      te: "వేగవంతమైన వాహనాలతో పాటు ట్రాక్టర్లు, ఎడ్లబండ్లు లేదా నెమ్మదిగా వెళ్లే వాహనాలు ఉన్నాయా?"
+    extraction_hints: "tractors, slow vehicles, bullock carts, autos, cycles"
+    tabs: [vru, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  # --- F. Surface & Defects (potholes are rule_input bridging via defect_rules.yaml) ---
+  - name: surface_type
+    section: F
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["bitumen", "concrete", "gravel_wbm", "bitumen_hfst", "paver_block"]
+    unit: null
+    question_text:
+      en: "What is the road surface made of — bitumen/asphalt, cement concrete, gravel/WBM, or paver blocks?"
+      hi: "सड़क की सतह किसकी बनी है — डामर (बिटुमेन), सीमेंट कंक्रीट, गिट्टी/कच्ची, या पेवर ब्लॉक?"
+      te: "రోడ్డు ఉపరితలం దేనితో నిర్మించబడింది — తారు (బిటుమెన్), సిమెంట్ కాంక్రీట్, గ్రావెల్, లేదా పేవర్ బ్లాక్స్?"
+    extraction_hints: "asphalt, tar, bitumen, concrete, cc road, gravel, wbm, paver block"
+    tabs: [surface_defects, twin]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: surface_age_years
+    section: F
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: int
+    min: 0
+    max: 30
+    unit: "years"
+    question_text:
+      en: "Roughly how many years ago was the surface laid or resurfaced?"
+      hi: "सड़क की सतह लगभग कितने साल पहले बनी या रिन्यू हुई थी?"
+      te: "రోడ్డు వేసి లేదా మరమ్మతు చేసి సుమారు ఎన్ని సంవత్సరాలు అయింది?"
+    extraction_hints: "laid 5 years ago, new road, 8 year old surface"
+    tabs: [surface_defects]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  - name: surface_condition
+    section: F
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: enum
+    allowed: ["good", "fair", "poor"]
+    unit: null
+    question_text:
+      en: "What is the overall surface condition — good, fair, or poor?"
+      hi: "सड़क की समग्र स्थिति कैसी है — अच्छी (good), ठीक (fair), या खराब (poor)?"
+      te: "రోడ్డు ఉపరితలం పరిస్థితి ఎలా ఉంది — మంచి (good), సగటు (fair), లేదా అధ్వాన్నం (poor)?"
+    extraction_hints: "good condition, fair, poor, damaged, worn out"
+    tabs: [surface_defects, risk_reasons]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: potholes_per_km
+    section: F
+    tier: important
+    role: rule_input
+    type: float
+    min: 0.0
+    max: 100.0
+    unit: "count/km"
+    question_text:
+      en: "Roughly how many potholes per km are on this stretch (none, a few 1–3, or many >3)?"
+      hi: "इस सड़क पर प्रति किमी लगभग कितने गड्ढे (पॉटहोल्स) हैं?"
+      te: "ఈ విభాగంలో కిలోమీటరుకు సుమారు ఎన్ని గుంతలు (potholes) ఉన్నాయి?"
+    extraction_hints: "5 potholes per km, many potholes, no potholes, pothole-ridden"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: max_pothole_cm
+    section: F
+    tier: optional
+    role: rule_input
+    type: float
+    min: 0.0
+    max: 150.0
+    unit: "cm"
+    question_text:
+      en: "How big is the largest pothole (width/depth in cm, or small/medium/large)?"
+      hi: "सबसे बड़ा गड्ढा लगभग कितना बड़ा या गहरा (सेमी में) है?"
+      te: "అతిపెద్ద గుంత వెడల్పు లేదా లోతు సుమారు ఎన్ని సెంటీమీటర్లు?"
+    extraction_hints: "40 cm wide pothole, deep pothole, knee-deep"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: potholes_on_curve_or_wheelpath
+    section: F
+    tier: optional
+    role: rule_input
+    type: bool
+    unit: null
+    question_text:
+      en: "Are any potholes located right on a bend or inside the main wheel track?"
+      hi: "क्या गड्ढे मोड़ पर या टायरों के मुख्य ट्रैक में स्थित हैं?"
+      te: "గుంతలు మలుపు వద్ద లేదా టైర్లు వెళ్లే మార్గంలో ఉన్నాయా?"
+    extraction_hints: "potholes on bend, wheel path potholes, potholes on curve"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: cracking_level
+    section: F
+    tier: optional
+    role: rule_input
+    type: enum
+    allowed: ["none", "some", "alligator"]
+    unit: null
+    question_text:
+      en: "Is there surface cracking (none, some cracks, or alligator cracking)?"
+      hi: "क्या सतह पर दरारें हैं (कोई नहीं, कुछ, या एलीगेटर क्रैकिंग)?"
+      te: "రోడ్డుపై పగుళ్లు ఉన్నాయా (లేవు, కొన్ని, లేదా అల్లిగేటర్ క్రాకింగ్)?"
+    extraction_hints: "alligator cracking, cracked surface, hair cracks"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: rutting_depth_cm
+    section: F
+    tier: optional
+    role: rule_input
+    type: float
+    min: 0.0
+    max: 15.0
+    unit: "cm"
+    question_text:
+      en: "Is there wheel-track rutting/depression (and roughly how deep in cm)?"
+      hi: "क्या टायर ट्रैक में धंसाव (रटिंग) है?"
+      te: "వాహనాల చక్రాల గాడులు/గుంటలు పడ్డాయా?"
+    extraction_hints: "rutting, wheel track depression, 3 cm ruts"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: edge_breaking
+    section: F
+    tier: optional
+    role: rule_input
+    type: bool
+    unit: null
+    question_text:
+      en: "Is the tarmac edge breaking or crumbling?"
+      hi: "क्या डामर के किनारे टूट या उखड़ रहे हैं?"
+      te: "రోడ్డు అంచులు విరిగిపోతున్నాయా?"
+    extraction_hints: "edge broken, edge breaking, crumbling edges, loose stone, ravelling"
+    tabs: [surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: markings_condition
+    section: F
+    tier: optional
+    role: rule_input
+    type: enum
+    allowed: ["good", "faded", "none"]
+    unit: null
+    question_text:
+      en: "Are lane and edge markings visible, faded, or missing?"
+      hi: "क्या लेन और किनारे की पेंट लाइनें साफ हैं, फीकी हैं, या गायब हैं?"
+      te: "రోడ్డుపై లేన్ మరియు అంచు గీతలు స్పష్టంగా ఉన్నాయా, వెలిసిపోయాయా, లేదా లేవా?"
+    extraction_hints: "faded markings, no lane lines, markings missing"
+    tabs: [surface_defects, night_visibility]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: drainage_poor
+    section: F
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Is roadside drainage poor or does water stand/waterlog on the road during rain?"
+      hi: "क्या सड़क किनारे जल निकासी खराब है या बारिश में पानी जमा होता है?"
+      te: "రోడ్డు పక్కన డ్రైనేజీ సరిగ్గా లేక వర్షంలో నీరు నిలుస్తుందా?"
+    extraction_hints: "poor drainage, waterlogging, water stands in rain, blocked drain"
+    tabs: [surface_defects, risk_reasons, fixes_cost]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  # --- G. Lighting & Night Visibility ---
+  - name: street_lit
+    section: G
+    tier: required
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Does this stretch have working street lights, or is it unlit at night?"
+      hi: "क्या इस खंड पर स्ट्रीट लाइट लगी है, या रात में अंधेरा रहता है?"
+      te: "ఈ విభాగంలో వీధి దీపాలు ఉన్నాయా, లేదా రాత్రి చీకటిగా ఉంటుందా?"
+    extraction_hints: "no street lights, unlit, dark, street lighting present, lit"
+    tabs: [risk_reasons, night_visibility, safe_speed, simulation]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: fog_dust_corridor
+    section: G
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Is this a fog- or dust-prone corridor (near river, canal, fields, or mining belt)?"
+      hi: "क्या यह कोहरे या धूल से प्रभावित क्षेत्र है?"
+      te: "ఇది పొగమంచు లేదా దుమ్ము ఎక్కువగా ఉండే ప్రాంతమా?"
+    extraction_hints: "foggy, morning fog, dust clouds, river mist, mining dust"
+    tabs: [night_visibility, fixes_cost]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  # --- H. Traffic ---
+  - name: aadt
+    section: H
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 50.0
+    max: 150000.0
+    unit: "vehicles/day"
+    question_text:
+      en: "Roughly how many vehicles per day (AADT) use this road — light (<2,000), moderate (2,000–6,000), or heavy (>6,000)?"
+      hi: "इस सड़क पर प्रतिदिन लगभग कितने वाहन चलते हैं (कम, मध्यम, या भारी ट्रैफिक)?"
+      te: "ఈ రోడ్డుపై రోజుకు సుమారు ఎన్ని వాహనాలు తిరుగుతాయి (తక్కువ, మధ్యస్థం, లేదా భారీ ట్రాఫిక్)?"
+    extraction_hints: "5000 vehicles/day, AADT 8000, heavy traffic (hint)"
+    tabs: [risk_reasons, surface_defects]
+    available_in: {synthetic: true, stats19: true, irad_edar: false}
+
+  - name: heavy_vehicle_share
+    section: H
+    tier: important
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 0.0
+    max: 0.90
+    unit: "share"
+    question_text:
+      en: "Roughly what share of traffic is trucks and buses — under 10%, 10–25%, or over 25%?"
+      hi: "ट्रैफिक में ट्रक और बसों का हिस्सा लगभग कितना है — 10% से कम, 10–25%, या 25% से अधिक?"
+      te: "ట్రాఫిక్‌లో ట్రక్కులు మరియు బస్సుల వాటా సుమారు ఎంత — 10% లోపు, 10–25%, లేదా 25% పైన?"
+    extraction_hints: "lots of trucks (hint), 35% trucks, heavy trucks and buses"
+    tabs: [risk_reasons, surface_defects]
+    available_in: {synthetic: true, stats19: true, irad_edar: false}
+
+  # --- I. Environment ---
+  - name: annual_rainfall_mm
+    section: I
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: float
+    min: 50.0
+    max: 6000.0
+    unit: "mm"
+    question_text:
+      en: "Is this a low-rain (<700 mm), moderate-rain (700–1200 mm), or heavy-rain (>1200 mm) area?"
+      hi: "यह क्षेत्र कम, मध्यम या भारी वर्षा वाला है?"
+      te: "ఇది తక్కువ, మధ్యస్థ లేదా భారీ వర్షపాతం ఉన్న ప్రాంతమా?"
+    extraction_hints: "heavy rain area (hint), 1400 mm rainfall, monsoon flooding"
+    tabs: [risk_reasons, surface_defects]
+    available_in: {synthetic: true, stats19: false, irad_edar: false}
+
+  # --- J. Existing Treatments ---
+  - name: has_chevrons
+    section: J
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Are curve chevron alignment signs already installed?"
+      hi: "क्या मोड़ पर शेवरॉन साइन बोर्ड पहले से लगे हैं?"
+      te: "మలుపు వద్ద షెవ్రాన్ సూచిక బోర్డులు ఇప్పటికే ఉన్నాయా?"
+    extraction_hints: "has chevrons, no chevrons, chevrons missing"
+    tabs: [fixes_cost, twin, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: has_solar_studs
+    section: J
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Are road studs / cat-eyes already installed?"
+      hi: "क्या सड़क पर सोलर या रिफ्लेक्टिव स्टड्स पहले से लगे हैं?"
+      te: "రోడ్డుపై సోలార్ లేదా రిఫ్లెక్టివ్ స్టడ్స్ ఇప్పటికే ఉన్నాయా?"
+    extraction_hints: "has solar studs, studs missing, no cat-eyes"
+    tabs: [night_visibility, fixes_cost, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: has_rumble_strips
+    section: J
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Are rumble strips or speed-breaker bars already present?"
+      hi: "क्या रंबल स्ट्रिप्स या स्पीड ब्रेकर पहले से मौजूद हैं?"
+      te: "రంబుల్ స్ట్రిప్స్ లేదా స్పీడ్ బ్రేకర్లు ఇప్పటికే ఉన్నాయా?"
+    extraction_hints: "has rumble strips, no rumble strips, speed breakers"
+    tabs: [safe_speed, fixes_cost, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  - name: has_speed_signs
+    section: J
+    tier: optional
+    role: model_feature
+    variants: [struct, counts, full]
+    type: bool
+    unit: null
+    question_text:
+      en: "Are speed-limit and warning signboards present and legible?"
+      hi: "क्या गति सीमा और चेतावनी के साइन बोर्ड लगे हैं?"
+      te: "స్పీడ్ లిమిట్ మరియు హెచ్చరిక బోర్డులు ఉన్నాయా?"
+    extraction_hints: "has speed signs, no speed signs, signs missing"
+    tabs: [safe_speed, fixes_cost, simulation]
+    available_in: {synthetic: true, stats19: false, irad_edar: true}
+
+  # --- K. Crash History ---
+  - name: crashes_total
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [counts, full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many total crashes occurred on this stretch in the last year (if known)?"
+      hi: "पिछले वर्ष इस सड़क पर कुल कितनी दुर्घटनाएँ हुईं?"
+      te: "గత ఏడాది ఈ విభాగంలో మొత్తం ఎన్ని ప్రమాదాలు జరిగాయి?"
+    extraction_hints: "3 crashes last year, 5 accidents"
+    tabs: [risk_reasons, fixes_cost]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: fatal_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [counts, full]
+    type: int
+    min: 0
+    max: 200
+    unit: "crashes"
+    question_text:
+      en: "How many of those were fatal crashes?"
+      hi: "उनमें से कितनी जानलेवा (फैटल) दुर्घटनाएँ थीं?"
+      te: "వాటిలో మరణాలు సంభవించిన ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "1 fatal, two fatal crashes"
+    tabs: [risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: serious_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [counts, full]
+    type: int
+    min: 0
+    max: 200
+    unit: "crashes"
+    question_text:
+      en: "How many serious-injury crashes occurred last year?"
+      hi: "पिछले वर्ष कितनी गंभीर चोट वाली दुर्घटनाएँ हुईं?"
+      te: "గత ఏడాది తీవ్ర గాయాలైన ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "2 serious crashes"
+    tabs: [risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: crashes_prev_3y
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [counts, full]
+    type: int
+    min: 0
+    max: 1500
+    unit: "crashes"
+    question_text:
+      en: "How many crashes occurred in the previous 3 years combined?"
+      hi: "पिछले 3 वर्षों में कुल कितनी दुर्घटनाएँ हुईं?"
+      te: "గత 3 సంవత్సరాలలో మొత్తం ఎన్ని ప్రమాదాలు జరిగాయి?"
+    extraction_hints: "6 crashes in 3 years"
+    tabs: [risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: fatal_serious_prev_3y
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [counts, full]
+    type: int
+    min: 0
+    max: 1000
+    unit: "crashes"
+    question_text:
+      en: "How many fatal or serious crashes occurred in the previous 3 years?"
+      hi: "पिछले 3 वर्षों में कितनी जानलेवा या गंभीर दुर्घटनाएँ हुईं?"
+      te: "గత 3 సంవత్సరాలలో ప్రాణాంతక లేదా తీవ్రమైన ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "2 fatal crashes in 3 years"
+    tabs: [risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: night_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many of last year's crashes happened at night?"
+      hi: "पिछले वर्ष की कितनी दुर्घटनाएँ रात में हुईं?"
+      te: "గత ఏడాది జరిగిన ప్రమాదాలలో రాత్రి సమయంలో ఎన్ని జరిగాయి?"
+    extraction_hints: "2 at night, mostly at night (hint)"
+    tabs: [risk_reasons, night_visibility]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: wet_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many happened on wet roads / in rain?"
+      hi: "गीली सड़क या बारिश में कितनी दुर्घटनाएँ हुईं?"
+      te: "తడి రోడ్డుపై లేదా వర్షంలో ఎన్ని ప్రమాదాలు జరిగాయి?"
+    extraction_hints: "1 in rain, 2 wet crashes"
+    tabs: [risk_reasons, surface_defects]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: two_wheeler_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many involved two-wheelers?"
+      hi: "कितनी दुर्घटनाओं में दोपहिया वाहन शामिल थे?"
+      te: "టూ-వీలర్లు ఉన్న ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "2 bike crashes"
+    tabs: [vru, risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: pedestrian_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many involved pedestrians?"
+      hi: "कितनी दुर्घटनाओं में पैदल यात्री शामिल थे?"
+      te: "పాదచారులకు జరిగిన ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "1 pedestrian hit"
+    tabs: [vru, risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: truck_bus_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many involved trucks or buses?"
+      hi: "कितनी दुर्घटनाओं में ट्रक या बस शामिल थे?"
+      te: "ట్రక్కులు లేదా బస్సులు ఉన్న ప్రమాదాలు ఎన్ని?"
+    extraction_hints: "2 truck crashes"
+    tabs: [risk_reasons]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: overspeed_crashes
+    section: K
+    tier: optional
+    role: model_feature
+    variants: [full]
+    type: int
+    min: 0
+    max: 500
+    unit: "crashes"
+    question_text:
+      en: "How many were attributed to over-speeding?"
+      hi: "कितनी दुर्घटनाएँ तेज रफ्तार के कारण हुईं?"
+      te: "అతివేగం వల్ల ఎన్ని ప్రమాదాలు జరిగాయి?"
+    extraction_hints: "2 overspeeding crashes"
+    tabs: [risk_reasons, safe_speed]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  # --- L. Conditions to Evaluate (Severity Model) ---
+  - name: eval_light
+    section: L
+    tier: optional
+    role: rule_input
+    type: enum
+    allowed: ["day", "dawn_dusk", "night"]
+    unit: null
+    question_text:
+      en: "For crash severity evaluation, what light condition matters most — day, dawn/dusk, or night?"
+      hi: "गंभीरता के आकलन के लिए आप किस प्रकाश स्थिति की जाँच करना चाहते हैं — दिन, शाम, या रात?"
+      te: "ప్రమాద తీవ్రత అంచనా కోసం ఏ సమయం — పగలు, సంధ్య, లేదా రాత్రి?"
+    extraction_hints: "at night, daytime, dusk"
+    tabs: [severity]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: eval_weather
+    section: L
+    tier: optional
+    role: rule_input
+    type: enum
+    allowed: ["clear", "rain", "fog", "dust"]
+    unit: null
+    question_text:
+      en: "What weather condition do you want to evaluate for severity (clear, rain, fog, dust)?"
+      hi: "किस मौसम स्थिति के लिए गंभीरता जांचें (साफ, बारिश, कोहरा, धूल)?"
+      te: "ఏ వాతావరణ పరిస్థితికి తీవ్రత చూడాలి (సాధారణం, వర్షం, పొగమంచు, దుమ్ము)?"
+    extraction_hints: "in rain, foggy weather, clear"
+    tabs: [severity]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  - name: eval_primary_vehicle
+    section: L
+    tier: optional
+    role: rule_input
+    type: enum
+    allowed: ["two_wheeler", "car", "truck", "bus", "tractor_or_slow", "pedestrian"]
+    unit: null
+    question_text:
+      en: "Which road user type do you want severity checked for (two-wheeler, pedestrian, car, truck, bus, tractor)?"
+      hi: "किस वाहन या सड़क उपयोगकर्ता के लिए गंभीरता जांचें?"
+      te: "ఏ వాహనం లేదా ప్రయాణికుల రకానికి తీవ్రత చూడాలి?"
+    extraction_hints: "two-wheeler, bike, pedestrian, truck, bus, tractor"
+    tabs: [severity]
+    available_in: {synthetic: true, stats19: true, irad_edar: true}
+
+  # --- M. Budget & Constraints ---
+  - name: budget_inr
+    section: M
+    tier: optional
+    role: rule_input
+    type: float
+    min: 10000.0
+    max: 500000000.0
+    unit: "INR"
+    question_text:
+      en: "What safety budget (in ₹, lakhs, or crores) is available?"
+      hi: "सुरक्षा कार्यों के लिए कितना बजट (₹ या लाख में) उपलब्ध है?"
+      te: "భద్రతా పనుల కోసం ఎంత బడ్జెట్ (₹ లేదా లక్షలలో) అందుబాటులో ఉంది?"
+    extraction_hints: "5 lakh, ₹10 lakh, 250000"
+    tabs: [budget]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}

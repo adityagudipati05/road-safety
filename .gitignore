@@ -6,7 +6,10 @@ web/dist/
 artifacts/*.joblib
 artifacts/*.pt
 artifacts/*.parquet
+artifacts/*.db
 artifacts/v*/
+artifacts/variants/
+docs/screenshots/debug_*.png
 !artifacts/metrics.json
 !artifacts/model_comparison.csv
 !artifacts/data_quality_report.md

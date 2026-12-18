@@ -1,0 +1,151 @@
+# Tab readiness gate definitions (§16 & §20).
+# A hard field can ONLY be satisfied by Stated, Inferred, or Calculated (never Imputed).
+
+version: 1
+
+tabs:
+  case_summary:
+    title: "Case Summary"
+    accent: "gold"
+    hard: []
+    soft: [road_class, length_km, terrain, posted_speed_limit_kmh]
+    ask_prompt: "Describe your road stretch (class, length, terrain, speed limit, curve/straight, lighting)."
+    covers_features: ["intake_chips", "provenance"]
+
+  risk_reasons:
+    title: "Risk & Reasons"
+    accent: "violet"
+    hard:
+      - road_class
+      - posted_speed_limit_kmh
+      - terrain
+      - lane_or_width
+      - length_km
+    soft: [min_curve_radius_m, street_lit, village_crossing, surface_condition, aadt, heavy_vehicle_share, crashes_total, fatal_crashes]
+    ask_prompt: "To score risk, tell me the road class (NH/SH/DR), terrain, lane/width, length (km), and posted speed limit."
+    covers_features: ["risk_score", "shap_reasons", "comparables", "confidence", "monsoon_mode"]
+
+  twin:
+    title: "Case Twin"
+    accent: "sky"
+    hard:
+      - lane_or_width
+    soft: [length_km, min_curve_radius_m, superelevation_pct, max_gradient_pct, shoulder_width_m, surface_type, irc64_friction]
+    ask_prompt: "To draw the digital twin cross-section and plan, what is the lane layout or carriageway width (m)?"
+    covers_features: ["before_after_view", "plan_view", "long_profile", "cross_section", "irc64_friction"]
+
+  night_visibility:
+    title: "Night Visibility"
+    accent: "teal"
+    hard:
+      - length_km
+      - curve_or_straight
+      - street_lit
+    soft: [min_curve_radius_m, blind_crest, fog_dust_corridor, night_crashes, posted_speed_limit_kmh]
+    ask_prompt: "To plan night visibility, tell me the stretch length (km), whether it is curved or straight, and whether street lights exist."
+    covers_features: ["night_visibility_planner", "stopping_distance_bar", "glare_blindcrest", "fog_dust_mode"]
+
+  safe_speed:
+    title: "Safe Speed & Curve Trap"
+    accent: "orange"
+    hard:
+      - posted_speed_limit_kmh
+      - radius_or_straight
+    soft: [superelevation_pct, max_gradient_pct, village_crossing, school_or_market_nearby]
+    ask_prompt: "To check safe speed and the deceleration ladder, tell me the posted speed limit and the curve radius (or confirm it is all straight)."
+    covers_features: ["safe_speed_check", "decel_ladder", "vehicle_switch", "village_crossing_alert"]
+
+  surface_defects:
+    title: "Surface & Defects"
+    accent: "orange"
+    hard:
+      - surface_or_defect
+    soft: [aadt, heavy_vehicle_share, annual_rainfall_mm, drainage_poor, potholes_per_km, cracking_level]
+    ask_prompt: "To assess surface & defects, tell me the surface type (bitumen/concrete/gravel), its condition, or any potholes/cracking."
+    covers_features: ["surface_suggestion", "defect_advisory"]
+
+  fixes_cost:
+    title: "Fixes & Cost"
+    accent: "gold"
+    hard:
+      - road_class
+      - posted_speed_limit_kmh
+      - terrain
+      - lane_or_width
+      - length_km
+    soft: [has_chevrons, has_solar_studs, has_rumble_strips, has_speed_signs, night_crashes, wet_crashes]
+    ask_prompt: "Complete the core road details (class, terrain, lane/width, length, speed limit) to unlock cause-matched fixes and work orders."
+    covers_features: ["fix_recommender", "work_order"]
+
+  severity:
+    title: "Severity"
+    accent: "violet"
+    hard:
+      - severity_condition_or_marginal
+    soft: [eval_light, eval_weather, eval_primary_vehicle, eval_cause, eval_hour]
+    ask_prompt: "Which crash condition should I evaluate for severity (e.g. night, rain, two-wheeler), or should I evaluate all conditions averaged?"
+    covers_features: ["severity_estimate"]
+
+  vru:
+    title: "VRU"
+    accent: "pink"
+    hard:
+      - village_or_school_known
+      - vru_exposure_known
+    soft: [shoulder_paved, street_lit, slow_vehicle_share, pedestrian_crashes, two_wheeler_crashes]
+    ask_prompt: "To score VRU conflict, confirm whether there is a village/school crossing and share two-wheeler or pedestrian activity."
+    covers_features: ["vru_score", "village_crossing_alert"]
+
+  whatif:
+    title: "What-If"
+    accent: "sky"
+    hard:
+      - road_class
+      - posted_speed_limit_kmh
+      - terrain
+      - lane_or_width
+      - length_km
+    soft: [street_lit, shoulder_paved, has_solar_studs, has_chevrons]
+    ask_prompt: "Complete the core road details (class, terrain, lane/width, length, speed limit) to run What-If engineering simulations."
+    covers_features: ["whatif"]
+
+  budget:
+    title: "Budget"
+    accent: "emerald"
+    hard:
+      - road_class
+      - posted_speed_limit_kmh
+      - terrain
+      - lane_or_width
+      - length_km
+    soft: [budget_inr]
+    ask_prompt: "Describe at least one complete stretch (class, terrain, lane/width, length, speed limit) to optimize safety budgets."
+    covers_features: ["budget_planner"]
+
+  simulation:
+    title: "Simulation"
+    accent: "teal"
+    hard:
+      - posted_speed_limit_kmh
+      - radius_or_straight
+    soft: [street_lit, village_crossing, has_solar_studs, has_chevrons, has_rumble_strips, has_speed_signs]
+    ask_prompt: "Provide the posted speed limit and curve radius (or confirm all straight) to run the live drive simulation."
+    covers_features: ["drive_simulation"]
+
+  followup:
+    title: "Follow-Up Check"
+    accent: "sky"
+    hard:
+      - treatment_year_known
+      - post_treatment_crashes_known
+    soft: [road_class, terrain, aadt]
+    ask_prompt: "To run a matched-control follow-up check, tell me the year treatments were installed and post-treatment crash counts."
+    covers_features: ["followup_check"]
+
+  model_lab:
+    title: "Model Lab & Data"
+    accent: "violet"
+    hard: []
+    soft: []
+    ask_prompt: ""
+    covers_features: ["model_comparison", "training_curve", "self_update", "priority_list", "overview", "analytics_charts"]

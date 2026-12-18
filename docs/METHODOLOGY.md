@@ -1,33 +1,19 @@
-# Methodology — Road Safety Digital Twin
+# Methodology — Intake-First Road Safety Digital Twin
 
-> **Simulated data notice:** All datasets in `data_raw/` are synthetic (seed 2026). This PoC demonstrates end-to-end engineering, ML, and budget-planning mechanics. Replace with real iRAD/eDAR records and PWD SOR rates before field use.
+> **Simulated data notice:** Default training files in `data_raw/` are synthetic (`seed 2026`). Every UI screen and API response reads `artifacts/data_provenance.json` dynamically so real-data swaps (`STATS19` or `iRAD/eDAR`) update provenance notices automatically.
 
-## 1. Architecture Overview
-1. **Temporal Data Split (`ml/split.py`, `ml/data_prep.py`):**
-   - Train: 2016–2021 (54,000 rows, 18.31% positive)
-   - Validation: 2022 (9,000 rows, 20.57% positive)
-   - Test: 2023–2024 (18,000 rows, 21.62% positive; 2024 targets represent simulated 2025 outcomes)
-   - Missing numeric inputs are median-imputed on the training split only with explicit `*_missing` binary flags (`safe_speed_dry_kmh` is blank on straights by design and filled with `0` without a missing flag).
-   - Banned columns (`label_next_year_fatal_or_serious`, `next_year_fatal_serious_crashes`, `stretch_id`, `year`) are stripped before preprocessing and verified by unit tests.
+## 1. Intake-First Provenance & Readiness Gating (`nlp/`, `engine/readiness.py`)
+1. Every extracted field carries an explicit tag: `Stated` (user quote attached), `Inferred` (derived from stated phrasing, e.g. 7 m → `two_lane`), `Calculated` (`is_curve = radius < 500`), `Imputed` (hot-deck sampled), `Model`, `Assumed`, `Suggested`, or `Unknown` / `Unknown-confirmed`.
+2. **Hard vs. Soft Gating (`config/tab_requirements.yaml`):** An engineering tab stays `locked` (HTTP `423 Locked` + `LockedTabGate`) until all its `hard` requirements are satisfied by non-imputed fields. Missing `soft` fields put the tab in `partial` mode with an explicit amber notice.
+3. **Rule Bridge for Potholes (`config/defect_rules.yaml`, `engine/defect_advisory.py`):** Surface defect inputs (potholes/km, alligator cracking, rutting depth, edge breaking) never mutate trained ML schemas silently; they produce immediate maintenance advisories and bridge `surface_condition` cleanly when unstated.
 
-2. **Hybrid NN + L2 Logistic Regression & Probability Calibration (`ml/hybrid_nn_lr.py`, `ml/calibrate.py`):**
-   - **Stage A:** Two-hidden-layer PyTorch MLP (`Linear -> BatchNorm -> ReLU -> Dropout`) trained with `BCEWithLogitsLoss(pos_weight=neg/pos)`, `AdamW`, `ReduceLROnPlateau`, and early stopping on validation loss (`patience=15`, seed `2026`).
-   - **Stage B:** Extracts the Stage-A post-ReLU hidden embedding (`32-d` winning search config `(64, 32)`) and fits an L2-regularized Logistic Regression (`C` tuned on validation AP).
-   - **Calibration:** Isotonic regression (or Platt scaling if lower Brier) is fit strictly on the **2022 validation year** to convert raw scores into calibrated next-year fatal/serious crash probabilities.
-   - **Risk Score (0–100):** `round(100 * percentile_rank(calibrated_prob))` relative to the scored reference year (`2024`). Both `0–100` rank score and `%` calibrated probability are displayed together.
+## 2. Conditional Imputation & Information-Value Questioning (`ml/imputer.py`)
+- For any scored case with unknown model inputs $U$, `build_hotdeck_completions` finds the $k = 200$ nearest training stretch-years via Gower distance over known fields (filtered by `road_class`, `terrain`, and vague-word quantile buckets stored in `artifacts/derived_thresholds.json`) and draws $200$ completions.
+- All $200$ completions are scored as a vectorised batch to emit `p10`, `p50` (median), and `p90` risk intervals plus comparable historical crash rates with $95\%$ Wilson score intervals.
+- **Question Ranking (`rank_questions_by_info_value`):** Unknown candidate fields are ranked by variance of the $200$ predicted probabilities explained by that field so the assistant asks at most 3 questions that narrow uncertainty most. Confirmed `"don't know"` fields are marked `Unknown-confirmed` and skipped cleanly.
 
-3. **Explainability (`ml/explain.py`, `engine/explain_text.py`):**
-   - `shap.KernelExplainer` wraps the full end-to-end `HybridPipeline.predict_proba_from_preprocessed` so explanations map back to physical road/traffic features, not neural embedding units.
-   - Probability-space SHAP values are scaled proportionally to approximate 0–100 risk points (`Calculated` / approximate) and converted into plain-English reason strings via deterministic templates.
-
-4. **Deterministic Engineering & Budget Engines (`engine/`):**
-   - **Safe Speed (`safe_speed.py`):** $V_{\text{safe}} = \sqrt{127 \cdot R \cdot (e + f)}$ rounded down to 5 km/h ($f = 0.15$ dry, $0.10$ wet `Assumed`, $-5$ km/h night `Assumed`).
-   - **Deceleration Ladder (`decel_ladder.py`):** $d_{\text{decel}} = \frac{v_1^2 - v_2^2}{2a} + v_1 t_r$ ($a = 1.2\text{ m/s}^2$ dry, $0.8\text{ m/s}^2$ wet; $t_r = 2.0\text{ s}$ day / $2.5\text{ s}$ night), splitting drops $>20\text{ km/h}$ into $\le 15\text{–}20\text{ km/h}$ stepped warnings.
-   - **Night Stud Planner (`stud_planner.py`):** $18\text{ m}$ straight / $6\text{ m}$ curve spacing (`Assumed`), 3 lines on two-lane/intermediate roads, ₹250 reflective / ₹500 solar + 10% installation.
-   - **Fix Recommender & Budget Optimizer (`fix_recommender.py`, `budget_planner.py`):** Uses **assumed** effect sizes and unit costs in `config/fixes.yaml`, solving 0/1 discretized knapsack DP over top efficiency-ranked bundles so spend never exceeds the budget cap.
-   - **Surface Rules (`surface_rules.py`):** Rules from `config/surfaces.yaml` choose the shortlist; optional LLM output is disabled by default and number-checked if enabled.
-
-5. **Scalability & Feasibility for PWD / NHAI:**
-   - **Deployers:** State PWD road safety cells, NHAI regional offices, district traffic safety committees using eDAR/iRAD exports.
-   - **Cost & Stack:** 100% open-source Python + React stack; runs on a single modest VM. Treatment unit rates are swapped per state PWD Schedule of Rates (SOR).
-   - **Pilot Path:** Start with one high-fatality district (100–300 stretches), verify unit rates & CMFs, and scale state-wide with a stateless FastAPI + Parquet twin store.
+## 3. Physics & IRC Engineering Engines (`engine/`)
+- **Safe Speed (`safe_speed.py`):** $V_{\text{safe}} = \sqrt{127 \cdot R \cdot (e + f)}$ rounded down to $5\text{ km/h}$ ($f = 0.15$ dry, $0.10$ wet `Assumed`, $-5\text{ km/h}$ night `Assumed`).
+- **Deceleration Ladder (`decel_ladder.py`):** $d_{\text{decel}} = \frac{v_1^2 - v_2^2}{2a} + v_1 t_r$ ($a = 1.2\text{ m/s}^2$ dry, $0.8\text{ m/s}^2$ wet; $t_r = 2.0\text{ s}$ day / $2.5\text{ s}$ night).
+- **Night Stud Planner (`stud_planner.py`):** Supports multi-segment corridors (`segments[]`), summing $18\text{ m}$ straight / $6\text{ m}$ curve stud counts across sub-segments cleanly alongside low-beam headlight stopping-distance comparisons.
+- **Budget Optimization (`budget_planner.py`):** 0/1 discretized knapsack DP over the user's scored session cases (each assigned its cause-matched fix bundle priced via `config/sor_costs.csv` if present, else `config/fixes.yaml` placeholders).

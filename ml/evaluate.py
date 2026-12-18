@@ -58,20 +58,36 @@ def bootstrap_ci_by_stretch(
 ) -> Dict[str, List[float]]:
     """Cluster bootstrap (1,000 resamples over unique stretches) for AP and Recall@Top-10%."""
     rng = np.random.default_rng(seed)
-    df_tmp = pd.DataFrame({"sid": stretch_ids, "y": y_true, "p": y_prob})
-    grouped = {sid: grp[["y", "p"]].to_numpy() for sid, grp in df_tmp.groupby("sid", sort=False)}
-    unique_sids = np.array(list(grouped.keys()))
-    n_sids = len(unique_sids)
+    codes, uniques = pd.factorize(stretch_ids, sort=False)
+    n_sids = len(uniques)
+    order = np.argsort(codes, kind="mergesort")
+    codes_s = codes[order]
+    y_s = np.asarray(y_true, dtype=np.float32)[order]
+    p_s = np.asarray(y_prob, dtype=np.float32)[order]
+    counts = np.bincount(codes_s, minlength=n_sids)
+    # Fast path when every stretch has the exact same row count (e.g. 2 test years)
+    uniform_len = int(counts[0]) if n_sids > 0 and np.all(counts == counts[0]) else 0
 
     aps = np.empty(n_boot, dtype=float)
     r10s = np.empty(n_boot, dtype=float)
 
-    for b in range(n_boot):
-        sampled = rng.integers(0, n_sids, size=n_sids)
-        arr = np.vstack([grouped[unique_sids[i]] for i in sampled])
-        yb, pb = arr[:, 0], arr[:, 1]
-        aps[b] = average_precision_score(yb, pb)
-        r10s[b] = top_k_metrics(yb, pb, 0.10)["recall"]
+    if uniform_len > 0:
+        y_mat = y_s.reshape(n_sids, uniform_len)
+        p_mat = p_s.reshape(n_sids, uniform_len)
+        for b in range(n_boot):
+            sampled = rng.integers(0, n_sids, size=n_sids)
+            yb = y_mat[sampled].ravel()
+            pb = p_mat[sampled].ravel()
+            aps[b] = average_precision_score(yb, pb)
+            r10s[b] = top_k_metrics(yb, pb, 0.10)["recall"]
+    else:
+        starts = np.concatenate(([0], np.cumsum(counts)[:-1]))
+        for b in range(n_boot):
+            sampled = rng.integers(0, n_sids, size=n_sids)
+            idx = np.concatenate([np.arange(starts[i], starts[i] + counts[i]) for i in sampled])
+            yb, pb = y_s[idx], p_s[idx]
+            aps[b] = average_precision_score(yb, pb)
+            r10s[b] = top_k_metrics(yb, pb, 0.10)["recall"]
 
     return {
         "ap_ci95": [round(float(np.percentile(aps, 2.5)), 4), round(float(np.percentile(aps, 97.5)), 4)],

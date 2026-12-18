@@ -1,14 +1,14 @@
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-}
-
 body {
-  background-color: #0A0A0A;
-  color: #E6E8EB;
+  background-color: var(--bg);
+  background-image: var(--grad-night);
+  background-attachment: fixed;
+  color: var(--text);
   font-family: 'Outfit', system-ui, -apple-system, sans-serif;
 }
 
@@ -16,13 +16,18 @@ body {
   font-family: 'Kalam', 'Outfit', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.4;
-  color: #D1D5DB;
+  color: var(--text-secondary);
 }
 
-/* Accessible visible focus rings */
+/* Accessible visible focus rings using gold token */
 :focus-visible {
-  outline: 2px solid #E8B923;
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* Custom utility classes for tabular numbers and token panels */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

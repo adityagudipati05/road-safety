@@ -1,0 +1,17 @@
+{
+  "DR": {
+    "rainfall_p75_mm": 1312.2,
+    "wet_share_p75": 0.0,
+    "n": 21360
+  },
+  "NH": {
+    "rainfall_p75_mm": 1313.0,
+    "wet_share_p75": 0.0,
+    "n": 16644
+  },
+  "SH": {
+    "rainfall_p75_mm": 1295.0,
+    "wet_share_p75": 0.0,
+    "n": 15996
+  }
+}

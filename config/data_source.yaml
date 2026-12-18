@@ -1,0 +1,24 @@
+# Active training data source configuration.
+# Set mode: real when training on UK STATS19 or Indian iRAD/eDAR exports.
+# Training with mode: simulated requires passing --allow-simulated explicitly.
+
+version: 1
+mode: simulated
+sources:
+  - id: synthetic_seed2026
+    name: "Synthetic Indian Rural-Road Corpus (seed 2026)"
+    stretch_year_csv: "data_raw/stretch_year_dataset.csv"
+    crash_records_csv: "data_raw/crash_records.csv"
+    is_simulated: true
+    years: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+    note: "Simulated data; treatment effects were injected by tools/generate_dataset.py. Replace with iRAD/eDAR for deployment."
+
+real_sources:
+  stats19:
+    stretch_year_csv: "data_raw/real/stats19_stretch_year.csv"
+    crash_records_csv: "data_raw/real/stats19_crashes.csv"
+    is_simulated: false
+  irad_edar:
+    stretch_year_csv: "data_raw/real/irad_stretch_year.csv"
+    crash_records_csv: "data_raw/real/irad_crashes.csv"
+    is_simulated: false

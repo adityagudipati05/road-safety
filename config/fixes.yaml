@@ -1,11 +1,11 @@
 # Assumed treatment catalogue, unit costs (INR), and target crash reduction factors.
-# Non-negotiable rule: these effect sizes are ASSUMPTIONS, not learned model outputs.
-# Replace unit costs with state PWD Schedule of Rates (SOR) / supplier quotes,
-# and replace effect sizes with published studies (IRC / iRAP / MoRTH).
+# Non-negotiable rule: effect sizes are ASSUMPTIONS, not learned model outputs.
+# Costs default to 'assumed' placeholders unless overridden by config/sor_costs.csv.
 
 version: 1
 default_tag: Assumed
-default_source: "assumed – replace with published study / PWD SOR"
+default_source_type: assumed
+default_source: "Assumed placeholder — attach PWD SOR / published study (tools/attach_sources.md)"
 
 fixes:
   - id: speed_signs_and_curve_warning
@@ -21,8 +21,10 @@ fixes:
       always: true
     priority_cost_tier: 1
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Matches synthetic generator assumption (-5% all crashes); verify against MoRTH/IRC:67 signage studies."
+    source_type: assumed
+    citation: "Assumed placeholder (matches synthetic generator assumption; replace with IRC:67 / CMF Clearinghouse)"
+    url: ""
+    year: 2026
 
   - id: reflective_studs
     name: "Reflective Road Studs (RPMs)"
@@ -40,8 +42,10 @@ fixes:
       unlit_or_curve: true
     priority_cost_tier: 1
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Reflective RPM placeholder ₹250/unit; conservative lower night reduction than active solar studs."
+    source_type: assumed
+    citation: "Assumed placeholder ₹250/unit"
+    url: ""
+    year: 2026
 
   - id: solar_studs
     name: "Solar LED Road Studs (IRC:35 spacing)"
@@ -58,8 +62,10 @@ fixes:
       unlit_or_curve_or_night: true
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Matches synthetic generator assumption (-12% night crashes); round IndiaMART placeholder ₹500/stud."
+    source_type: assumed
+    citation: "Assumed placeholder ₹500/stud"
+    url: ""
+    year: 2026
 
   - id: chevrons
     name: "Curve Chevron Alignment Markers"
@@ -74,8 +80,10 @@ fixes:
       is_curve: true
     priority_cost_tier: 1
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Matches synthetic generator assumption (-25% night crashes on curves); outer-bend placement per IRC:67."
+    source_type: assumed
+    citation: "Assumed placeholder (matches synthetic generator assumption)"
+    url: ""
+    year: 2026
 
   - id: rumble_strips
     name: "Transverse Bar Markings / Rumble Strips"
@@ -90,8 +98,10 @@ fixes:
       curve_or_junction_or_village: true
     priority_cost_tier: 1
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Matches synthetic generator assumption (-8% all crashes); placed before curves, junctions, and village crossings."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: speed_step_ladder
     name: "Speed-Step Transition Zone (Signs + Rumble + 6m Studs)"
@@ -107,8 +117,10 @@ fixes:
       min_speed_drop_kmh: 15
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Stepped 15-20 km/h speed reduction cues derived from comfortable decel kinematics (a=1.2 m/s^2 dry)."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: village_crossing_calming
     name: "Village Crossing Calming (Markings, Humps, School/Market Signs)"
@@ -123,8 +135,10 @@ fixes:
       village_crossing: true
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Targets pedestrian & two-wheeler crashes at village/school/market crossings."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: junction_improvement
     name: "Rural Junction Channelization, Signage & Markings"
@@ -139,8 +153,10 @@ fixes:
       min_junctions: 1
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Warning signs, stop lines, and minor channelization at rural road junctions."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: fog_dust_active_studs_and_close_chevrons
     name: "Fog/Dust Corridor Active Solar Studs & Close Chevrons"
@@ -155,8 +171,10 @@ fixes:
       fog_dust_corridor: true
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Upgrades to active solar LED studs and closer fog-zone chevron delineation."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: anti_glare_screen_and_edge_delineators
     name: "Anti-Glare Screens, Edge Delineators & Staggered Studs"
@@ -172,8 +190,100 @@ fixes:
       not_four_lane_divided: true
     priority_cost_tier: 2
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Edge delineators and staggered studs for undivided blind-crest glare zones; median anti-glare screens only where median feasible."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
+
+  - id: pothole_patching
+    name: "Priority Pothole Patching (Cold/Hot Bituminous Mix)"
+    short_name: "Pothole Patching"
+    unit: "per km (defect-scaled)"
+    unit_cost_inr: 48000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.12
+    targets: "vru_crashes"
+    already_flag: null
+    applicable_if:
+      has_potholes: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder — replace with PWD SOR patching per m2"
+    url: ""
+    year: 2026
+
+  - id: crack_sealing
+    name: "Bituminous Crack Sealing & Fog Seal"
+    short_name: "Crack Sealing"
+    unit: "per km"
+    unit_cost_inr: 90000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.08
+    targets: "wet_crashes"
+    already_flag: null
+    applicable_if:
+      has_cracking: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
+
+  - id: road_remarking
+    name: "Thermoplastic Lane & Edge Re-Marking"
+    short_name: "Road Re-Marking"
+    unit: "per km"
+    unit_cost_inr: 55000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.10
+    targets: "night_crashes"
+    already_flag: null
+    applicable_if:
+      faded_markings: true
+    priority_cost_tier: 1
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
+
+  - id: edge_shoulder_repair
+    name: "Tarmac Edge & Shoulder Drop-Off Reconstruction"
+    short_name: "Edge & Shoulder Fix"
+    unit: "per km"
+    unit_cost_inr: 160000
+    cost_basis: "per_km"
+    crash_reduction_pct: 0.15
+    targets: "vru_crashes"
+    already_flag: null
+    applicable_if:
+      edge_defect: true
+    priority_cost_tier: 2
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
+
+  - id: resurfacing_overlay
+    name: "Bituminous Resurfacing / Structural Overlay"
+    short_name: "Resurfacing Overlay"
+    unit: "per km (capped)"
+    unit_cost_inr: 850000
+    cost_basis: "per_km_capped"
+    crash_reduction_pct: 0.22
+    targets: "wet_crashes"
+    already_flag: null
+    applicable_if:
+      severe_surface_distress: true
+    priority_cost_tier: 4
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: high_friction_surfacing
     name: "High-Friction Surface Treatment (HFST) / Micro-Surfacing"
@@ -188,11 +298,13 @@ fixes:
       curve_or_wet_prone: true
     priority_cost_tier: 3
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Pre-monsoon skid-resistance upgrade for wet/hydroplaning curves; cost placeholder."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: drainage_improvement
-    name: "Side Drain Clearing & Shoulder Cross-Slope Correction"
+    name: "Side Drain Clearing & Culvert / Cross-Slope Correction"
     short_name: "Drainage Fix"
     unit: "per km"
     unit_cost_inr: 220000
@@ -204,8 +316,10 @@ fixes:
       drainage_poor: true
     priority_cost_tier: 3
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Reduces standing water and hydroplaning risk on poor-drainage stretches."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: street_lighting_village
     name: "Solar LED Street Lighting (Village / Junction Zone)"
@@ -221,8 +335,10 @@ fixes:
       village_or_high_night: true
     priority_cost_tier: 3
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Spot solar street lighting at unlit village crossings and high-night-crash zones."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: shoulder_paving
     name: "Paved Earthen Shoulder Widening (1.5 m)"
@@ -237,8 +353,10 @@ fixes:
       unpaved_shoulder: true
     priority_cost_tier: 4
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Separates two-wheelers, pedestrians, and tractors from high-speed carriageway."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026
 
   - id: median_or_guardrail
     name: "W-Beam Crash Barrier / Raised Median Guardrail"
@@ -253,5 +371,7 @@ fixes:
       sharp_curve_or_hilly: true
     priority_cost_tier: 4
     tag: Assumed
-    source: "assumed – replace with published study / PWD SOR"
-    evidence_note: "Run-off-road protection on sharp hilly curves; higher capital cost."
+    source_type: assumed
+    citation: "Assumed placeholder"
+    url: ""
+    year: 2026

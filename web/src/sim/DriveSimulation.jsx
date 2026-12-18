@@ -4,34 +4,61 @@ import { TagChip } from '../components/TagChip.jsx';
 
 const L = 600;
 
+function readToken(varName, fallback) {
+  if (typeof window === 'undefined') return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return v || fallback;
+}
+
 export function DriveSimulation({ stretch }) {
   const prefersReduced =
     typeof window !== 'undefined' &&
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const isCurveStretch = stretch ? Boolean(stretch.geometry?.is_curve) : true;
+  const postedLimit = stretch?.road?.posted_speed_limit_kmh != null ? Number(stretch.road.posted_speed_limit_kmh) : null;
+  const isCurveStretch = stretch?.geometry?.is_curve === true;
+  const rawR = stretch?.geometry?.effective_radius_m != null ? Number(stretch.geometry.effective_radius_m) : null;
+  const hasAlignment = stretch && (stretch.geometry?.is_curve === false || rawR != null);
+
+  if (!stretch || postedLimit == null || !hasAlignment) {
+    return (
+      <div className="rounded-xl border border-borderTone bg-panel p-8 text-center">
+        <h2 className="text-lg font-semibold text-textPrimary">Simulation needs stated road alignment &amp; speed limit</h2>
+        <p className="mt-2 text-xs text-textSecondary">
+          Describe a road with a posted speed limit and alignment (curve radius or straight) in the Assess chat to unlock the live drive simulation.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ActiveDriveSimulation
+      stretch={stretch}
+      postedLimit={postedLimit}
+      isCurveStretch={isCurveStretch}
+      rawR={rawR}
+      prefersReduced={prefersReduced}
+    />
+  );
+}
+
+function ActiveDriveSimulation({ stretch, postedLimit, isCurveStretch, rawR, prefersReduced }) {
   const R = useMemo(() => {
-    if (!stretch) return 120;
-    const rawR = Number(stretch.geometry?.effective_radius_m || 120);
-    return Math.max(70, Math.min(260, isCurveStretch ? rawR : 180));
-  }, [stretch, isCurveStretch]);
+    if (!isCurveStretch || rawR == null) return null;
+    return Math.max(50, Math.min(400, rawR));
+  }, [isCurveStretch, rawR]);
 
-  const bankingPct = useMemo(() => {
-    if (!stretch) return 7.0;
-    return Number(stretch.geometry?.superelevation_pct ?? 5.0);
-  }, [stretch]);
-
-  const postedLimit = Number(stretch?.road?.posted_speed_limit_kmh ?? 80);
-  const hasVillage = stretch ? Boolean(stretch.road?.village_crossing) : true;
+  const bankingPct = stretch.geometry?.superelevation_pct != null ? Number(stretch.geometry.superelevation_pct) : null;
+  const hasVillage = Boolean(stretch.road?.village_crossing);
 
   const [toggles, setToggles] = useState({
-    Night: stretch ? !stretch.road?.street_lit : true,
+    Night: stretch.road?.street_lit === false,
     Rain: false,
-    Studs: stretch ? Boolean(stretch.treatments?.has_solar_studs) : true,
-    Chevrons: stretch ? Boolean(stretch.treatments?.has_chevrons) : true,
-    Signs: stretch ? Boolean(stretch.treatments?.has_speed_signs) : true,
-    'Rumble strips': stretch ? Boolean(stretch.treatments?.has_rumble_strips) : true,
+    Studs: Boolean(stretch.treatments?.has_solar_studs),
+    Chevrons: Boolean(stretch.treatments?.has_chevrons),
+    Signs: Boolean(stretch.treatments?.has_speed_signs),
+    'Rumble strips': Boolean(stretch.treatments?.has_rumble_strips),
     Pause: prefersReduced,
   });
 
@@ -45,18 +72,16 @@ export function DriveSimulation({ stretch }) {
   togglesRef.current = toggles;
 
   useEffect(() => {
-    if (!stretch) return;
     setToggles((prev) => ({
       ...prev,
-      Night: !stretch.road?.street_lit,
+      Night: stretch.road?.street_lit === false,
       Studs: Boolean(stretch.treatments?.has_solar_studs),
       Chevrons: Boolean(stretch.treatments?.has_chevrons),
       Signs: Boolean(stretch.treatments?.has_speed_signs),
       'Rumble strips': Boolean(stretch.treatments?.has_rumble_strips),
     }));
-  }, [stretch?.stretch_id]);
+  }, [stretch.stretch_id, stretch.case_id]);
 
-  // Precompute road centerline geometry (600 m loop with curve 200-400 m & optional village 470-540 m)
   const geometry = useMemo(() => {
     const pts = [];
     let x = 0;
@@ -64,7 +89,7 @@ export function DriveSimulation({ stretch }) {
     let h = 0;
     for (let s = 0; s <= L; s++) {
       pts.push([x, y, h]);
-      if (isCurveStretch && s >= 200 && s < 400) h += 1 / R;
+      if (isCurveStretch && R != null && s >= 200 && s < 400) h += 1 / R;
       x += Math.cos(h);
       y += Math.sin(h);
     }
@@ -80,23 +105,22 @@ export function DriveSimulation({ stretch }) {
   }, [R, isCurveStretch]);
 
   const zoneAt = (s) => {
-    if (isCurveStretch && s >= 200 && s < 400) return 'Curve';
+    if (isCurveStretch && R != null && s >= 200 && s < 400) return 'Curve';
     if (hasVillage && s >= 470 && s < 540) return 'Village crossing';
     return 'Straight';
   };
 
   const safeSpeedAt = (z, onState) => {
     const n = onState.Night ? 5 : 0;
-    if (z === 'Curve') {
+    if (z === 'Curve' && R != null) {
       const f = onState.Rain ? 0.1 : 0.15;
-      const e = bankingPct / 100.0;
+      const e = (bankingPct != null ? bankingPct : 0) / 100.0;
       return Math.max(20, Math.min(postedLimit, Math.floor(Math.sqrt(127 * R * (e + f)) / 5) * 5) - n);
     }
     if (z === 'Village crossing') return Math.max(20, 40 - n);
     return Math.max(25, (onState.Rain ? Math.min(postedLimit, 65) : postedLimit) - n);
   };
 
-  // Speed profile comparison chart (current vs proposed signs-on)
   const speedProfileData = useMemo(() => {
     const rows = [];
     const targetProposed = (s) => {
@@ -179,6 +203,17 @@ export function DriveSimulation({ stretch }) {
     let rafId = 0;
 
     function frame(now) {
+      const colAsphalt = readToken('--canvas-asphalt', 'gray');
+      const colWet = readToken('--border', 'slategray');
+      const colEdge = readToken('--text-muted', 'silver');
+      const colGold = readToken('--gold', 'gold');
+      const colGoldSoft = readToken('--gold-soft', 'gold');
+      const colAmberInk = readToken('--amber-ink', 'yellow');
+      const colAmberSoft = readToken('--amber-soft', 'yellow');
+      const colText = readToken('--text', 'white');
+      const colBg = readToken('--bg', 'black');
+      const colRed = readToken('--red', 'red');
+
       const onState = togglesRef.current;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -196,14 +231,14 @@ export function DriveSimulation({ stretch }) {
 
       g.clearRect(0, 0, cv.width, cv.height);
       g.lineCap = 'butt';
-      drawPath(0, L, 0, onState.Rain ? '#232a35' : '#2c2c2e', 16 * k);
-      drawPath(0, L, 7, '#777', 1);
-      drawPath(0, L, -7, '#777', 1);
-      drawPath(0, L, 0, '#E8B923', 1, [8, 8]);
+      drawPath(0, L, 0, onState.Rain ? colWet : colAsphalt, 16 * k);
+      drawPath(0, L, 7, colEdge, 1);
+      drawPath(0, L, -7, colEdge, 1);
+      drawPath(0, L, 0, colGold, 1, [8, 8]);
 
       if (hasVillage) {
-        drawPath(470, 540, 0, 'rgba(232,185,35,.18)', 16 * k);
-        for (let m = 496; m <= 512; m += 4) drawPath(m, m + 2, 0, '#ddd', 14 * k);
+        drawPath(470, 540, 0, colGoldSoft, 16 * k);
+        for (let m = 496; m <= 512; m += 4) drawPath(m, m + 2, 0, colText, 14 * k);
       }
 
       if (onState['Rumble strips']) {
@@ -213,7 +248,7 @@ export function DriveSimulation({ stretch }) {
             g.beginPath();
             g.moveTo(...P(m, -7));
             g.lineTo(...P(m, 7));
-            g.strokeStyle = '#fff';
+            g.strokeStyle = colText;
             g.lineWidth = 2;
             g.stroke();
           }
@@ -224,22 +259,22 @@ export function DriveSimulation({ stretch }) {
         for (let m = 0; m < L; m += zoneAt(m) === 'Curve' ? 6 : 18) {
           for (const o of [-7, 0, 7]) {
             const near = !onState.Night || (m > s && m < s + 90);
-            drawDot(P(m, o), near ? 2.2 : 1.2, near ? '#ffe9a0' : '#6d6440');
+            drawDot(P(m, o), near ? 2.2 : 1.2, near ? colAmberInk : colEdge);
           }
         }
       }
 
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      if (onState.Chevrons && isCurveStretch) {
+      if (onState.Chevrons && isCurveStretch && R != null) {
         for (let m = 205; m < 400; m += 28) {
           const p = P(m, 17);
-          g.fillStyle = '#E8B923';
+          g.fillStyle = colGold;
           g.fillRect(p[0] - 7, p[1] - 7, 14, 14);
           g.save();
           g.translate(...p);
           g.rotate(-pts[m][2]);
-          g.fillStyle = '#000';
+          g.fillStyle = colBg;
           g.font = 'bold 14px sans-serif';
           g.fillText('›', 0, 0);
           g.restore();
@@ -247,13 +282,13 @@ export function DriveSimulation({ stretch }) {
       }
 
       if (onState.Signs) {
-        const signsList = isCurveStretch ? [[110, 'Curve']] : [];
+        const signsList = isCurveStretch && R != null ? [[110, 'Curve']] : [];
         if (hasVillage) signsList.push([430, 'Village crossing']);
         for (const [m, z] of signsList) {
           const p = P(m, 24);
-          drawDot(p, 13, '#E5484D');
-          drawDot(p, 10, '#fff');
-          g.fillStyle = '#000';
+          drawDot(p, 13, colRed);
+          drawDot(p, 10, colText);
+          g.fillStyle = colBg;
           g.font = '600 11px Outfit,sans-serif';
           g.fillText(String(safeSpeedAt(z, onState)), ...p);
         }
@@ -268,13 +303,13 @@ export function DriveSimulation({ stretch }) {
       g.translate(...car);
       g.rotate(a);
       if (onState.Night) {
-        g.fillStyle = 'rgba(255,240,190,.16)';
+        g.fillStyle = colAmberSoft;
         g.beginPath();
         g.moveTo(0, 0);
         g.arc(0, 0, (onState.Rain ? 40 : 60) * k, -0.3, 0.3);
         g.fill();
       }
-      g.fillStyle = over ? '#E5484D' : '#E6E8EB';
+      g.fillStyle = over ? colRed : colText;
       g.fillRect(-6 * k, -3 * k, 12 * k, 6 * k);
       g.restore();
 
@@ -286,19 +321,19 @@ export function DriveSimulation({ stretch }) {
         setHudCards([
           ['Speed', `${Math.round(v)} km/h`, over ? 'Too fast (Alert)' : 'Within safe speed', 'Calculated'],
           ['Safe speed here', `${safeHere} km/h`, 'Formula + night/rain', 'Suggested'],
-          ['Section', z, `${Math.round(s)} of ${L} m`, 'Measured'],
-          ['Curve radius', c ? `${Math.round(R)} m` : 'Straight', c ? 'Twin geometry' : '600 m loop', 'Measured'],
-          ['Banking', c ? `${bankingPct.toFixed(1)}%` : '2.5%', 'Superelevation', 'Assumed'],
-          ['Side friction', onState.Rain ? '0.10' : '0.15', onState.Rain ? 'Wet road' : 'Dry road', 'Assumed'],
-          ['Visibility', onState.Night ? 'Night, unlit' : 'Daylight', onState.Rain ? 'Raining' : 'Clear', 'Assumed'],
+          ['Section', z, `${Math.round(s)} of ${L} m`, 'Calculated'],
+          ['Curve radius', c && R != null ? `${Math.round(R)} m` : isCurveStretch ? 'Unknown' : 'Straight', c ? 'Case geometry' : 'Straight alignment', stretch.geometry?.min_curve_radius_m != null ? 'Stated' : 'Calculated'],
+          ['Banking', bankingPct != null ? `${bankingPct.toFixed(1)}%` : 'Unknown', 'Superelevation', bankingPct != null ? 'Stated' : 'Unknown'],
+          ['Side friction', onState.Rain ? '0.10' : '0.15', onState.Rain ? 'Wet road (config)' : 'Dry road (config)', 'Assumed'],
+          ['Visibility', onState.Night ? 'Night, unlit' : 'Daylight', onState.Rain ? 'Raining' : 'Clear', 'Stated'],
           ['Rumble strips', strip ? 'Crossing now' : onState['Rumble strips'] ? 'Installed' : 'None', 'Approach cue', 'Suggested'],
           ['Road studs', onState.Studs ? `${studsTotal}` : 'None', onState.Studs ? '6m curve / 18m straight' : 'Off', 'Assumed'],
         ]);
         const msg = over
           ? 'Warning: Vehicle is over the safe speed for this section.'
           : onState.Signs
-          ? 'Driver is following the advised speed.'
-          : 'No speed signs on this road: driver holds posted speed.';
+            ? 'Driver is following the advised speed.'
+            : 'No speed signs on this road: driver holds posted speed.';
         setLiveMsg(msg);
       }
 
@@ -312,7 +347,6 @@ export function DriveSimulation({ stretch }) {
     };
   }, [geometry, R, bankingPct, postedLimit, hasVillage, isCurveStretch]);
 
-  // Headlight stopping distance comparison
   const vMs = carTelemetry.v / 3.6;
   const tr = toggles.Night ? 2.5 : 2.0;
   const fLong = toggles.Rain ? 0.22 : 0.35;
@@ -323,10 +357,10 @@ export function DriveSimulation({ stretch }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold text-[#E6E8EB]">
-            Live Drive Simulation {stretch ? `— ${stretch.display_name}` : ''}
+          <h2 className="text-lg font-bold text-textPrimary">
+            Case Drive Simulation — {stretch.display_name || stretch.label}
           </h2>
-          <p className="text-xs text-[#9CA3AF]" aria-live="polite">
+          <p className="text-xs text-textSecondary" aria-live="polite">
             {liveMsg}
           </p>
         </div>
@@ -334,19 +368,19 @@ export function DriveSimulation({ stretch }) {
           type="button"
           onClick={() => setCompareMode((m) => !m)}
           className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-            compareMode ? 'border-[#E8B923] bg-[#E8B923] text-[#0A0A0A]' : 'border-zinc-700 bg-[#151515] text-zinc-200'
+            compareMode ? 'border-gold bg-gold text-bg' : 'border-borderStrong bg-panel text-textPrimary'
           }`}
         >
           {compareMode ? 'Showing Before vs. Proposed Profile' : 'Compare Current vs. Proposed'}
         </button>
       </div>
 
-      <div className="rounded-xl border border-zinc-800 bg-[#151515] p-3">
+      <div className="rounded-xl border border-borderTone bg-panel p-3">
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Top view of a vehicle driving along the selected rural road stretch"
-          className="block w-full rounded-lg bg-[#10120f]"
+          aria-label="Top view of a vehicle driving along the active road case"
+          className="block w-full rounded-lg bg-panelInset"
         />
         <div className="mt-3 flex flex-wrap gap-2">
           {Object.keys(toggles).map((key) => (
@@ -357,8 +391,8 @@ export function DriveSimulation({ stretch }) {
               onClick={() => setToggles((prev) => ({ ...prev, [key]: !prev[key] }))}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                 toggles[key]
-                  ? 'border-[#E8B923] bg-[#E8B923] text-[#0A0A0A] font-semibold'
-                  : 'border-zinc-700 bg-[#1D1D1F] text-zinc-200 hover:border-zinc-500'
+                  ? 'border-gold bg-gold font-semibold text-bg'
+                  : 'border-borderStrong bg-panelRaised text-textPrimary hover:border-textSecondary'
               }`}
             >
               {key}
@@ -367,67 +401,65 @@ export function DriveSimulation({ stretch }) {
         </div>
       </div>
 
-      {/* Stopping-distance vs headlight range bar */}
-      <div className="rounded-xl border border-zinc-800 bg-[#151515] p-3">
+      <div className="rounded-xl border border-borderTone bg-panel p-3">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#E6E8EB]">
-            Live Stopping Distance ({stoppingDist} m) vs. Low-Beam Headlight ({headlightRange} m)
+          <span className="font-semibold text-textPrimary">
+            Live Stopping Distance ({stoppingDist} m) vs. Low-Beam Headlight ({headlightRange} m, Assumed)
           </span>
-          <span className={stoppingDist > headlightRange ? 'text-[#E5484D] font-semibold' : 'text-emerald-400 font-semibold'}>
+          <span className={stoppingDist > headlightRange ? 'font-semibold text-redDanger-ink' : 'font-semibold text-tealSafe-ink'}>
             {stoppingDist > headlightRange ? `Exceeds headlight by ${stoppingDist - headlightRange} m` : 'Stops within headlight range'}
           </span>
         </div>
-        <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800">
+        <div className="h-3 w-full overflow-hidden rounded-full bg-panelInset">
           <div
             className="h-full transition-all duration-150"
             style={{
               width: `${Math.min(100, Math.round((stoppingDist / 120) * 100))}%`,
-              backgroundColor: stoppingDist > headlightRange ? '#E5484D' : '#E8B923',
+              backgroundColor: stoppingDist > headlightRange ? 'var(--red)' : 'var(--teal)',
             }}
           />
         </div>
       </div>
 
-      {/* HUD Grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {hudCards.map(([name, val, sub, tag]) => (
-          <div key={name} className="rounded-xl border border-zinc-800 bg-[#151515] p-3">
+          <div key={name} className="rounded-xl border border-borderTone bg-panel p-3">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] text-[#9CA3AF]">{name}</span>
+              <span className="text-[11px] text-textSecondary">{name}</span>
               <TagChip tag={tag} />
             </div>
-            <div className="mt-1 text-lg font-bold text-[#E6E8EB]">{val}</div>
-            <div className="text-[11px] text-[#9CA3AF]">{sub}</div>
+            <div className="mt-1 text-lg font-bold text-textPrimary">{val}</div>
+            <div className="text-[11px] text-textSecondary">{sub}</div>
           </div>
         ))}
       </div>
 
-      {/* Speed Profile Chart */}
       {compareMode && (
-        <div className="rounded-xl border border-zinc-800 bg-[#151515] p-4">
-          <h3 className="mb-2 text-sm font-semibold text-[#E6E8EB]">
+        <div className="rounded-xl border border-borderTone bg-panel p-4">
+          <h3 className="mb-2 text-sm font-semibold text-textPrimary">
             Speed Profile Along 600 m Approach (Signs Off vs. Proposed Stepped Signs)
           </h3>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={speedProfileData}>
-                <XAxis dataKey="dist_m" stroke="#9CA3AF" fontSize={11} unit="m" />
-                <YAxis stroke="#9CA3AF" fontSize={11} domain={[20, 110]} unit=" km/h" />
-                <Tooltip contentStyle={{ backgroundColor: '#151515', border: '1px solid #3F3F46', fontSize: 12 }} />
-                <Line type="monotone" dataKey="no_signs_speed" name="Signs Off (Driver Holds Limit)" stroke="#E5484D" strokeDasharray="4 4" dot={false} />
-                <Line type="monotone" dataKey="proposed_speed" name="Proposed Signs + Decel Ladder" stroke="#E8B923" strokeWidth={2.5} dot={false} />
-                <Line type="stepAfter" dataKey="safe_speed" name="Curve/Zone Safe Speed" stroke="#38BDF8" strokeWidth={1.5} dot={false} />
+                <XAxis dataKey="dist_m" stroke="var(--text-secondary)" fontSize={11} unit="m" />
+                <YAxis stroke="var(--text-secondary)" fontSize={11} domain={[20, 110]} unit=" km/h" />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--panel)', border: '1px solid var(--border-strong)', fontSize: 12, color: 'var(--text)' }} />
+                <Line type="monotone" dataKey="no_signs_speed" name="Signs Off (Driver Holds Limit)" stroke="var(--red)" strokeDasharray="4 4" dot={false} />
+                <Line type="monotone" dataKey="proposed_speed" name="Proposed Signs + Decel Ladder" stroke="var(--gold)" strokeWidth={2.5} dot={false} />
+                <Line type="stepAfter" dataKey="safe_speed" name="Curve/Zone Safe Speed" stroke="var(--teal)" strokeWidth={1.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
           <p className="caption-hand mt-2">
-            Without signs, the driver enters the curve at {postedLimit} km/h; stepped warnings bring entry down to {safeSpeedAt('Curve', { ...toggles, Signs: true })} km/h.
+            Without signs, driver enters at {postedLimit} km/h; stepped warnings bring entry down to{' '}
+            {safeSpeedAt(isCurveStretch ? 'Curve' : 'Straight', { ...toggles, Signs: true })} km/h.
           </p>
         </div>
       )}
 
-      <p className="text-xs text-[#9CA3AF]">
-        Demo values, not field data. Safe curve speed = √(127 × radius × (banking + side friction)), rounded down to 5, minus 5 at night (our assumption). Signs-off drivers hold posted speed, also assumed. Check against IRC codes before real use.
+      <p className="text-xs text-textSecondary">
+        Provenance: speed limit ({stretch.provenance?.posted_speed_limit_kmh || 'Stated'}), alignment ({stretch.provenance?.min_curve_radius_m || stretch.provenance?.is_curve || 'Stated'}), banking ({bankingPct != null ? 'Stated' : 'Unknown'}), friction/headlight/stud spacing (Assumed from config/safespeed.yaml).
       </p>
     </div>
   );

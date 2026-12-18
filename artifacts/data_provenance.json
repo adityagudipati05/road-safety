@@ -1,0 +1,43 @@
+{
+  "mode": "simulated",
+  "is_simulated": true,
+  "source_names": [
+    "Synthetic Indian Rural-Road Corpus (seed 2026)"
+  ],
+  "row_counts": {
+    "stretch_year": 81000,
+    "crashes": 54014
+  },
+  "years": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024
+  ],
+  "crash_years": [
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "years_label": "2016\u20132024",
+  "files": {
+    "stretch_year_dataset.csv": "4241f202ef82712c6efb0ebf46d8b4a31c543fa30648506fac441d3a3062ed23",
+    "crash_records.csv": "82d9a1da7746ebe04b385902aee668f95fb10c95d37ab1d118c48a8b80d52c92"
+  },
+  "generated_at": "2026-12-18T12:33:41.144851+00:00"
+}

@@ -1,67 +1,106 @@
 import React, { useEffect, useState } from 'react';
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../api/client.js';
+import { useCaseContext } from '../context/CaseContext.jsx';
+import { LockedTabGate, PartialReadinessBanner } from '../components/LockedTabGate.jsx';
 import { TagChip } from '../components/TagChip.jsx';
 import { WhyButton } from '../components/WhyButton.jsx';
 import { formatINR } from '../utils/format.js';
 
-export function WhatIfTab({ stretchId, mode }) {
+export function WhatIfTab() {
+  const { activeCaseId, activeCase, readiness, mode } = useCaseContext();
   const [twin, setTwin] = useState(null);
-  const [edits, setEdits] = useState({
-    posted_speed_limit_kmh: 60,
-    street_lit: 0,
-    shoulder_paved: 0,
-    has_solar_studs: 0,
-    has_chevrons: 0,
-    has_rumble_strips: 0,
-    has_speed_signs: 0,
-    drainage_poor: 0,
-    surface_type: 'bitumen',
-    mode,
-  });
+  const [edits, setEdits] = useState(null);
   const [result, setResult] = useState(null);
 
-  // Severity Estimator state
+  // Unstated severity conditions stay null so backend marginalises them empirically (§4.6)
   const [sevReq, setSevReq] = useState({
-    hour: 22,
-    light: 'night',
-    weather: 'rain',
-    road_surface: 'wet',
-    primary_vehicle: 'two_wheeler',
-    cause: 'over_speeding',
-    street_lit: false,
-    posted_speed_limit_kmh: 80,
+    light: '',
+    road_surface: '',
+    weather: '',
+    primary_vehicle: '',
+    cause: '',
   });
   const [sevRes, setSevRes] = useState(null);
 
+  const gateStatus = readiness?.whatif?.status || 'locked';
+
   useEffect(() => {
-    api.getStretch(stretchId).then((t) => {
+    if (!activeCaseId || gateStatus === 'locked') {
+      setTwin(null);
+      setEdits(null);
+      setResult(null);
+      return;
+    }
+    let alive = true;
+    api.getCaseTwin(activeCaseId).then((res) => {
+      if (!alive) return;
+      const t = res.twin;
       setTwin(t);
       setEdits({
-        posted_speed_limit_kmh: t.road.posted_speed_limit_kmh,
-        street_lit: t.road.street_lit ? 1 : 0,
-        shoulder_paved: t.road.shoulder_paved ? 1 : 0,
-        has_solar_studs: t.treatments.has_solar_studs ? 1 : 0,
-        has_chevrons: t.treatments.has_chevrons ? 1 : 0,
-        has_rumble_strips: t.treatments.has_rumble_strips ? 1 : 0,
-        has_speed_signs: t.treatments.has_speed_signs ? 1 : 0,
-        drainage_poor: t.road.drainage_poor ? 1 : 0,
-        surface_type: t.road.surface_type,
+        posted_speed_limit_kmh: t.road?.posted_speed_limit_kmh ?? null,
+        street_lit: t.road?.street_lit ? 1 : 0,
+        shoulder_paved: t.road?.shoulder_paved ? 1 : 0,
+        has_solar_studs: t.treatments?.has_solar_studs ? 1 : 0,
+        has_chevrons: t.treatments?.has_chevrons ? 1 : 0,
+        has_rumble_strips: t.treatments?.has_rumble_strips ? 1 : 0,
+        has_speed_signs: t.treatments?.has_speed_signs ? 1 : 0,
+        drainage_poor: t.road?.drainage_poor ? 1 : 0,
+        surface_type: t.road?.surface_type || 'bitumen',
         mode,
       });
     });
-  }, [stretchId, mode]);
+    return () => {
+      alive = false;
+    };
+  }, [activeCaseId, activeCase, gateStatus, mode]);
 
   useEffect(() => {
-    if (!twin) return;
-    api.runWhatIf(stretchId, { ...edits, mode }).then(setResult).catch(() => {});
-  }, [edits, stretchId, twin, mode]);
+    if (!activeCaseId || !edits || gateStatus === 'locked') return;
+    let alive = true;
+    api
+      .runCaseWhatIf(activeCaseId, { ...edits, mode })
+      .then((res) => alive && setResult(res))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [activeCaseId, edits, mode, gateStatus]);
 
   useEffect(() => {
-    api.predictSeverity(sevReq).then(setSevRes).catch(() => {});
-  }, [sevReq]);
+    if (!activeCaseId) {
+      setSevRes(null);
+      return;
+    }
+    const hasCond = Object.values(sevReq).some((v) => v !== '');
+    if (readiness?.severity?.status === 'locked' && !hasCond) {
+      setSevRes(null);
+      return;
+    }
+    let alive = true;
+    const go = async () => {
+      try {
+        if (readiness?.severity?.status === 'locked' && hasCond) {
+          await api.patchCase(activeCaseId, { conditionsForSeverity: sevReq });
+        }
+        const res = await api.getCaseSeverity(activeCaseId, sevReq);
+        if (alive) setSevRes(res);
+      } catch {
+        // leave empty if still locked
+      }
+    };
+    go();
+    return () => {
+      alive = false;
+    };
+  }, [activeCaseId, sevReq, readiness]);
 
-  if (!twin || !result) return <div className="p-6 text-sm text-[#9CA3AF]">Loading What-If simulator...</div>;
+  if (!activeCaseId || gateStatus === 'locked') {
+    return <LockedTabGate tabKey="whatif" title="What-If Simulator & Severity" accentClass="text-violetSim-ink" />;
+  }
+  if (!twin || !edits || !result) {
+    return <div className="p-6 text-sm text-textSecondary">Loading What-If simulator...</div>;
+  }
 
   const chartData = [
     {
@@ -83,10 +122,16 @@ export function WhatIfTab({ stretchId, mode }) {
 
   return (
     <div className="space-y-5">
+      <PartialReadinessBanner tabKey="whatif" />
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-[#E6E8EB]">What-If Engineering Simulator — {twin.display_name}</h1>
-          <p className="text-xs text-[#9CA3AF]">Edit road parameters or toggle treatments to compare Authoritative Config Effects vs. Model Re-Score.</p>
+          <h1 className="text-xl font-bold text-textPrimary">
+            What-If Engineering Simulator &amp; Conditional Severity — {twin.display_name}
+          </h1>
+          <p className="text-xs text-textSecondary">
+            Edit parameters or toggle treatments to compare Authoritative Config Effects vs. Model Re-Score.
+          </p>
         </div>
         <WhyButton title="Config Effect vs. Model Re-Score">
           <p>{result.tooltip_note}</p>
@@ -94,13 +139,12 @@ export function WhatIfTab({ stretchId, mode }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Parameter Controls */}
-        <div className="rounded-xl border border-zinc-800 bg-[#151515] p-4 space-y-3 text-xs">
-          <h2 className="text-sm font-semibold text-[#E6E8EB]">Edit Parameters &amp; Treatments</h2>
+        <div className="space-y-3 rounded-xl border border-borderTone bg-panel p-4 text-xs">
+          <h2 className="text-sm font-semibold text-textPrimary">Edit Parameters &amp; Treatments</h2>
           <div>
             <div className="flex justify-between">
-              <span>Posted Speed Limit</span>
-              <strong className="text-[#E8B923]">{edits.posted_speed_limit_kmh} km/h</strong>
+              <span className="text-textSecondary">Posted Speed Limit</span>
+              <strong className="text-violetSim-ink">{edits.posted_speed_limit_kmh} km/h</strong>
             </div>
             <input
               type="range"
@@ -109,7 +153,7 @@ export function WhatIfTab({ stretchId, mode }) {
               step={5}
               value={edits.posted_speed_limit_kmh}
               onChange={(e) => setEdits({ ...edits, posted_speed_limit_kmh: Number(e.target.value) })}
-              className="mt-1 w-full accent-[#E8B923]"
+              className="mt-1 w-full accent-gold"
             />
           </div>
 
@@ -128,7 +172,9 @@ export function WhatIfTab({ stretchId, mode }) {
                 aria-pressed={Boolean(edits[key])}
                 onClick={() => setEdits({ ...edits, [key]: edits[key] ? 0 : 1 })}
                 className={`rounded-lg border px-2.5 py-2 text-left font-medium ${
-                  edits[key] ? 'border-[#E8B923] bg-[#241F0E] text-[#E8B923]' : 'border-zinc-700 bg-[#1A1A1D] text-zinc-300'
+                  edits[key]
+                    ? 'border-violetSim bg-violetSim-soft text-violetSim-ink'
+                    : 'border-borderStrong bg-panelRaised text-textSecondary'
                 }`}
               >
                 {lbl}: {edits[key] ? 'ON' : 'OFF'}
@@ -137,11 +183,14 @@ export function WhatIfTab({ stretchId, mode }) {
           </div>
 
           <div className="space-y-1">
-            <label className="text-[#9CA3AF]">Surface Type</label>
+            <label htmlFor="whatif-surface" className="text-textSecondary">
+              Surface Type
+            </label>
             <select
+              id="whatif-surface"
               value={edits.surface_type}
               onChange={(e) => setEdits({ ...edits, surface_type: e.target.value })}
-              className="w-full rounded-lg border border-zinc-700 bg-[#0A0A0A] px-2.5 py-1.5 text-[#E6E8EB]"
+              className="w-full rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-textPrimary"
             >
               <option value="bitumen">Bitumen</option>
               <option value="bitumen_hfst">Bitumen + HFST (High Friction)</option>
@@ -151,47 +200,60 @@ export function WhatIfTab({ stretchId, mode }) {
           </div>
         </div>
 
-        {/* Paired Before / After Chart + Side-by-side Deltas */}
-        <div className="lg:col-span-2 rounded-xl border border-zinc-800 bg-[#151515] p-4 space-y-3">
+        <div className="space-y-3 rounded-xl border border-borderTone bg-panel p-4 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#E6E8EB]">Before vs. After (Estimated Effect)</h2>
+            <h2 className="text-sm font-semibold text-textPrimary">Before vs. After (Estimated Effect)</h2>
             <div className="flex items-center gap-2">
               <TagChip tag="Assumed" />
-              <span className="text-xs font-semibold text-[#E8B923]">Added Cost: {formatINR(result.estimated_cost_inr)}</span>
+              <span className="text-xs font-semibold text-gold-ink">Added Cost: {formatINR(result.estimated_cost_inr)}</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
-            <div className="rounded-lg bg-[#1A1A1D] p-3">
-              <div className="text-[#9CA3AF]">Current Risk</div>
-              <div className="text-2xl font-bold text-[#E6E8EB]">{result.before.risk_score}/100</div>
-              <div className="text-[#9CA3AF]">{(result.before.risk_prob * 100).toFixed(1)}% FS prob</div>
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-lg bg-panelRaised p-3">
+              <div className="text-textSecondary">Current Risk</div>
+              <div className="text-2xl font-bold text-textPrimary">{result.before.risk_score}/100</div>
+              <div className="text-textSecondary">{(result.before.risk_prob * 100).toFixed(1)}% FS prob</div>
             </div>
-            <div className="rounded-lg border border-[#E8B923]/50 bg-[#1C190E] p-3">
-              <div className="flex items-center justify-between text-[#9CA3AF]"><span>Config Effect (Authoritative)</span><TagChip tag="Assumed" /></div>
-              <div className="text-2xl font-bold text-[#E8B923]">
-                {result.after_config_authoritative.risk_score}/100 ({result.after_config_authoritative.delta_score >= 0 ? '+' : ''}{result.after_config_authoritative.delta_score})
+            <div className="rounded-lg border border-gold-line bg-gold-soft p-3">
+              <div className="flex items-center justify-between text-textSecondary">
+                <span>Config Effect (Authoritative)</span>
+                <TagChip tag="Assumed" />
               </div>
-              <div className="text-[#9CA3AF]">{(result.after_config_authoritative.risk_prob * 100).toFixed(1)}% FS prob</div>
+              <div className="text-2xl font-bold text-gold-ink">
+                {result.after_config_authoritative.risk_score}/100 (
+                {result.after_config_authoritative.delta_score >= 0 ? '+' : ''}
+                {result.after_config_authoritative.delta_score})
+              </div>
+              <div className="text-textSecondary">
+                {(result.after_config_authoritative.risk_prob * 100).toFixed(1)}% FS prob
+              </div>
             </div>
-            <div className="rounded-lg bg-[#1A1A1D] p-3">
-              <div className="flex items-center justify-between text-[#9CA3AF]"><span>Model Re-Score (Reference)</span><TagChip tag="Calculated" /></div>
-              <div className="text-2xl font-bold text-sky-300">
-                {result.after_model_rescore.risk_score}/100 ({result.after_model_rescore.delta_score >= 0 ? '+' : ''}{result.after_model_rescore.delta_score})
+            <div className="rounded-lg border border-violetSim-line bg-violetSim-soft p-3">
+              <div className="flex items-center justify-between text-textSecondary">
+                <span>Model Re-Score (Reference)</span>
+                <TagChip tag="Model" />
               </div>
-              <div className="text-[#9CA3AF]">{(result.after_model_rescore.risk_prob * 100).toFixed(1)}% FS prob</div>
+              <div className="text-2xl font-bold text-violetSim-ink">
+                {result.after_model_rescore.risk_score}/100 (
+                {result.after_model_rescore.delta_score >= 0 ? '+' : ''}
+                {result.after_model_rescore.delta_score})
+              </div>
+              <div className="text-textSecondary">
+                {(result.after_model_rescore.risk_prob * 100).toFixed(1)}% FS prob
+              </div>
             </div>
           </div>
 
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                <XAxis dataKey="metric" stroke="#E6E8EB" fontSize={11} />
-                <YAxis stroke="#9CA3AF" fontSize={11} />
-                <Tooltip contentStyle={{ backgroundColor: '#151515', border: '1px solid #3F3F46', fontSize: 12 }} />
+                <XAxis dataKey="metric" stroke="var(--text)" fontSize={11} />
+                <YAxis stroke="var(--text-secondary)" fontSize={11} />
+                <Tooltip contentStyle={{ backgroundColor: 'var(--panel)', border: '1px solid var(--border-strong)', fontSize: 12, color: 'var(--text)' }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Current" fill="#6B7280" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Proposed" fill="#E8B923" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Current" fill="var(--slate)" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Proposed" fill="var(--violet)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -199,34 +261,71 @@ export function WhatIfTab({ stretchId, mode }) {
         </div>
       </div>
 
-      {/* Second Model: Crash Severity Estimator */}
-      <div className="rounded-xl border border-zinc-800 bg-[#151515] p-4 space-y-3">
+      {/* Marginalised Crash Severity Model */}
+      <div className="space-y-3 rounded-xl border border-borderTone bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[#E6E8EB]">Crash Severity Estimator — P(Fatal or Serious | Crash Conditions)</h2>
-            <p className="text-xs text-[#9CA3AF]">Second ML model trained on 54,014 simulated crash records (L2-LR + GBDT comparator).</p>
+            <h2 className="text-sm font-semibold text-textPrimary">
+              Crash Severity Estimator — P(Fatal or Serious | Crash Conditions)
+            </h2>
+            <p className="text-xs text-textSecondary">
+              Leave any field as &quot;Marginalise (unstated)&quot; to average over matching training crashes rather than guessing defaults.
+            </p>
           </div>
-          <TagChip tag="Calculated" />
+          <TagChip tag="Model" />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6 text-xs">
+
+        {!sevRes && readiness?.severity?.status === 'locked' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orangeAccent-line bg-orangeAccent-soft p-3 text-xs text-orangeAccent-ink">
+            <span>Select any condition below or opt in to empirical marginalisation across all training crashes.</span>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.patchCase(activeCaseId, { acceptAllConditionsMarginal: true });
+                const res = await api.getCaseSeverity(activeCaseId, sevReq);
+                setSevRes(res);
+              }}
+              className="rounded-lg border border-gold bg-gold px-3 py-1 font-semibold text-bg"
+            >
+              Evaluate Marginalised Severity
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-6">
           <label className="space-y-1">
-            <span className="text-[#9CA3AF]">Light</span>
-            <select value={sevReq.light} onChange={(e) => setSevReq({ ...sevReq, light: e.target.value })} className="w-full rounded border border-zinc-700 bg-[#0A0A0A] p-1.5">
+            <span className="text-textSecondary">Light</span>
+            <select
+              value={sevReq.light}
+              onChange={(e) => setSevReq({ ...sevReq, light: e.target.value })}
+              className="w-full rounded border border-borderStrong bg-panelInset p-1.5 text-textPrimary"
+            >
+              <option value="">Marginalise (unstated)</option>
               <option value="day">Day</option>
               <option value="dawn_dusk">Dawn/Dusk</option>
               <option value="night">Night</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[#9CA3AF]">Surface</span>
-            <select value={sevReq.road_surface} onChange={(e) => setSevReq({ ...sevReq, road_surface: e.target.value })} className="w-full rounded border border-zinc-700 bg-[#0A0A0A] p-1.5">
+            <span className="text-textSecondary">Surface</span>
+            <select
+              value={sevReq.road_surface}
+              onChange={(e) => setSevReq({ ...sevReq, road_surface: e.target.value })}
+              className="w-full rounded border border-borderStrong bg-panelInset p-1.5 text-textPrimary"
+            >
+              <option value="">Marginalise (unstated)</option>
               <option value="dry">Dry</option>
               <option value="wet">Wet</option>
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[#9CA3AF]">Weather</span>
-            <select value={sevReq.weather} onChange={(e) => setSevReq({ ...sevReq, weather: e.target.value })} className="w-full rounded border border-zinc-700 bg-[#0A0A0A] p-1.5">
+            <span className="text-textSecondary">Weather</span>
+            <select
+              value={sevReq.weather}
+              onChange={(e) => setSevReq({ ...sevReq, weather: e.target.value })}
+              className="w-full rounded border border-borderStrong bg-panelInset p-1.5 text-textPrimary"
+            >
+              <option value="">Marginalise (unstated)</option>
               <option value="clear">Clear</option>
               <option value="rain">Rain</option>
               <option value="fog">Fog</option>
@@ -234,8 +333,13 @@ export function WhatIfTab({ stretchId, mode }) {
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[#9CA3AF]">Road User</span>
-            <select value={sevReq.primary_vehicle} onChange={(e) => setSevReq({ ...sevReq, primary_vehicle: e.target.value })} className="w-full rounded border border-zinc-700 bg-[#0A0A0A] p-1.5">
+            <span className="text-textSecondary">Road User</span>
+            <select
+              value={sevReq.primary_vehicle}
+              onChange={(e) => setSevReq({ ...sevReq, primary_vehicle: e.target.value })}
+              className="w-full rounded border border-borderStrong bg-panelInset p-1.5 text-textPrimary"
+            >
+              <option value="">Marginalise (unstated)</option>
               <option value="two_wheeler">Two-Wheeler</option>
               <option value="pedestrian">Pedestrian</option>
               <option value="car">Car</option>
@@ -244,8 +348,13 @@ export function WhatIfTab({ stretchId, mode }) {
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[#9CA3AF]">Cause</span>
-            <select value={sevReq.cause} onChange={(e) => setSevReq({ ...sevReq, cause: e.target.value })} className="w-full rounded border border-zinc-700 bg-[#0A0A0A] p-1.5">
+            <span className="text-textSecondary">Cause</span>
+            <select
+              value={sevReq.cause}
+              onChange={(e) => setSevReq({ ...sevReq, cause: e.target.value })}
+              className="w-full rounded border border-borderStrong bg-panelInset p-1.5 text-textPrimary"
+            >
+              <option value="">Marginalise (unstated)</option>
               <option value="over_speeding">Over-speeding</option>
               <option value="poor_visibility">Poor visibility</option>
               <option value="wrong_side_or_overtaking">Wrong-side / overtaking</option>
@@ -253,13 +362,19 @@ export function WhatIfTab({ stretchId, mode }) {
               <option value="other_human_error">Other human error</option>
             </select>
           </label>
-          <div className="rounded-lg border border-[#E5484D]/50 bg-[#1B1214] p-2 text-center">
-            <div className="text-[11px] text-[#9CA3AF]">Fatal/Serious Chance</div>
-            <div className="text-xl font-bold text-[#E5484D]">
+          <div className="rounded-lg border border-orangeAccent-line bg-orangeAccent-soft p-2 text-center">
+            <div className="text-[11px] text-textSecondary">Fatal/Serious Chance</div>
+            <div className="text-xl font-bold text-orangeAccent-ink">
               {sevRes ? `${(sevRes.prob_fatal_or_serious * 100).toFixed(1)}%` : '—'}
             </div>
+            {sevRes?.matched_n != null && (
+              <div className="text-[10px] text-textMuted">n={sevRes.matched_n} matched crashes</div>
+            )}
           </div>
         </div>
+        {sevRes?.marginalization_note && (
+          <p className="text-xs text-textSecondary">{sevRes.marginalization_note}</p>
+        )}
       </div>
     </div>
   );

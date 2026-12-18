@@ -189,7 +189,9 @@ def run_whatif_simulation(
         )
 
     # Speed limit reduction effect (config-assumed power-law approximation if lowered)
-    speed_drop = float(base_clean.get("posted_speed_limit_kmh") or 60) - float(edited_clean.get("posted_speed_limit_kmh") or 60)
+    base_spd = as_float(base_clean.get("posted_speed_limit_kmh"), 0.0)
+    edit_spd = as_float(edited_clean.get("posted_speed_limit_kmh"), 0.0)
+    speed_drop = (base_spd - edit_spd) if (base_spd > 0 and edit_spd > 0) else 0.0
     speed_eff_red = min(0.25, max(0.0, speed_drop * 0.008)) if speed_drop > 0 else 0.0
 
     # Combined multiplicative survival factor from config effect sizes

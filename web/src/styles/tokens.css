@@ -1,0 +1,159 @@
+/* Part 3 (§22): Design System Colour Tokens — Road Safety Digital Twin
+ * Every colour in the application MUST come from this file or Tailwind tokens mirroring it.
+ * Red is reserved strictly for high-risk / lethal / safe-speed violation / OOD danger.
+ * Gold is reserved strictly for active selection / primary CTA / suggested highlight / Assumed tag.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ── Neutrals (Night Highway base) ── */
+  --bg: #0A0A0A;
+  --panel: #141416;
+  --panel-raised: #1C1C1F;
+  --panel-inset: #0E0E10;
+  --border: #26272B;
+  --border-strong: #34363C;
+  --gridline: #1E2024;
+  --text: #E6E8EB;
+  --text-secondary: #B2B9C6;
+  --text-muted: #8C95A6;
+
+  /* ── Brand / Selection / Cost & Assumed Accent ── */
+  --gold: #E8B923;
+  --gold-soft: rgba(232, 185, 35, 0.14);
+  --gold-line: rgba(232, 185, 35, 0.45);
+  --gold-ink: #F5CE52;
+
+  /* ── Warning / Moderate Risk / Missing Soft / Night Visibility ── */
+  --amber: #F59E0B;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-line: rgba(245, 158, 11, 0.42);
+  --amber-ink: #FBBF24;
+
+  /* ── High Risk / Non-Fatal Urgent Action / Locked Gate ── */
+  --orange: #F97316;
+  --orange-soft: rgba(249, 115, 22, 0.15);
+  --orange-line: rgba(249, 115, 22, 0.45);
+  --orange-ink: #FB923C;
+
+  /* ── Danger ONLY (Very High Risk >=80, Safe-Speed Violation, OOD Alert) ── */
+  --red: #E5484D;
+  --red-soft: rgba(229, 72, 77, 0.16);
+  --red-line: rgba(229, 72, 77, 0.56);
+  --red-ink: #FF858A;
+
+  /* ── Safe / Low Risk / Risk Reduction / Fix Gain / Ready ── */
+  --teal: #14B8A6;
+  --teal-soft: rgba(20, 184, 166, 0.14);
+  --teal-line: rgba(20, 184, 166, 0.44);
+  --teal-ink: #3ED8C6;
+
+  /* ── Geometry / Safe Speed / Wet-Monsoon / Stated Provenance ── */
+  --blue: #38BDF8;
+  --blue-soft: rgba(56, 189, 248, 0.14);
+  --blue-line: rgba(56, 189, 248, 0.44);
+  --blue-ink: #6CD0FA;
+
+  /* ── ML Model / Probability / Model Variant / Validation Metric ── */
+  --indigo: #818CF8;
+  --indigo-soft: rgba(129, 140, 248, 0.15);
+  --indigo-line: rgba(129, 140, 248, 0.45);
+  --indigo-ink: #A5AEFF;
+
+  /* ── What-If / Simulated Comparison / Imputed Uncertainty ── */
+  --violet: #C084FC;
+  --violet-soft: rgba(192, 132, 252, 0.14);
+  --violet-line: rgba(192, 132, 252, 0.44);
+  --violet-ink: #D8ACFE;
+
+  /* ── Calculated / Structural Baseline / Inferred ── */
+  --slate: #94A3B8;
+  --slate-soft: rgba(148, 163, 184, 0.14);
+  --slate-line: rgba(148, 163, 184, 0.40);
+  --slate-ink: #CBD5E1;
+
+  /* ── Surface / Pavement / Road-Defect Advisory ── */
+  --magenta: #F472B6;
+  --magenta-soft: rgba(244, 114, 182, 0.14);
+  --magenta-line: rgba(244, 114, 182, 0.44);
+  --magenta-ink: #F998CB;
+
+  /* ── Canvas & Surface Helpers (for Canvas/SVG simulations) ── */
+  --canvas-asphalt: #16181D;
+  --canvas-shoulder: #25221D;
+  --canvas-village: #312B22;
+  --canvas-median: #1E2025;
+  --contrast-on-accent: #0A0A0A;
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.45);
+
+  /* ── Gradients ── */
+  --grad-risk: linear-gradient(90deg, var(--teal) 0%, var(--amber) 45%, var(--orange) 72%, var(--red) 100%);
+  --grad-night: radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.08), transparent 46%),
+                radial-gradient(circle at 86% 8%, rgba(129, 140, 248, 0.07), transparent 42%);
+  --grad-gold-edge: linear-gradient(135deg, rgba(232, 185, 35, 0.16), rgba(232, 185, 35, 0.03));
+  --grad-ml: linear-gradient(90deg, var(--indigo) 0%, var(--violet) 100%);
+}
+
+[data-theme="high-contrast"] {
+  --bg: #000000;
+  --panel: #0D0E11;
+  --panel-raised: #16181D;
+  --panel-inset: #050507;
+  --border: #4B5563;
+  --border-strong: #9CA3AF;
+  --gridline: #2E323A;
+  --text: #FFFFFF;
+  --text-secondary: #E2E8F0;
+  --text-muted: #CBD5E1;
+
+  --gold: #FFD447;
+  --gold-soft: rgba(255, 212, 71, 0.22);
+  --gold-line: rgba(255, 212, 71, 0.72);
+  --gold-ink: #FFE484;
+
+  --amber: #FFB020;
+  --amber-soft: rgba(255, 176, 32, 0.22);
+  --amber-line: rgba(255, 176, 32, 0.72);
+  --amber-ink: #FFD166;
+
+  --orange: #FF8533;
+  --orange-soft: rgba(255, 133, 51, 0.22);
+  --orange-line: rgba(255, 133, 51, 0.72);
+  --orange-ink: #FFB07A;
+
+  --red: #FF5C61;
+  --red-soft: rgba(255, 92, 97, 0.24);
+  --red-line: rgba(255, 92, 97, 0.75);
+  --red-ink: #FFA1A4;
+
+  --teal: #2EE6D0;
+  --teal-soft: rgba(46, 230, 208, 0.20);
+  --teal-line: rgba(46, 230, 208, 0.72);
+  --teal-ink: #72F2E2;
+
+  --blue: #58CEFF;
+  --blue-soft: rgba(88, 206, 255, 0.20);
+  --blue-line: rgba(88, 206, 255, 0.72);
+  --blue-ink: #99E2FF;
+
+  --indigo: #9BA5FF;
+  --indigo-soft: rgba(155, 165, 255, 0.22);
+  --indigo-line: rgba(155, 165, 255, 0.72);
+  --indigo-ink: #C7CCFF;
+
+  --violet: #D19CFF;
+  --violet-soft: rgba(209, 156, 255, 0.22);
+  --violet-line: rgba(209, 156, 255, 0.72);
+  --violet-ink: #E6C7FF;
+
+  --slate: #B8C4D4;
+  --slate-soft: rgba(184, 196, 212, 0.20);
+  --slate-line: rgba(184, 196, 212, 0.68);
+  --slate-ink: #E2E8F0;
+
+  --magenta: #FF8ACA;
+  --magenta-soft: rgba(255, 138, 202, 0.22);
+  --magenta-line: rgba(255, 138, 202, 0.72);
+  --magenta-ink: #FFB8DF;
+}

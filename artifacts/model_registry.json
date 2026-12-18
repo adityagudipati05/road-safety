@@ -1,7 +1,346 @@
 {
-  "model_version": "v1.0-seed2026",
-  "last_retrained_utc": "2026-12-18T10:32:57.731125+00:00",
+  "model_version": "v2.0-3variants-seed2026",
+  "last_retrained_utc": "2026-12-18T12:52:16.067903+00:00",
   "data_through_year": 2024,
-  "champion_model": "XGBoost",
-  "headline_model": "Hybrid NN+L2"
+  "data_provenance": {
+    "mode": "simulated",
+    "is_simulated": true,
+    "source_names": [
+      "Synthetic Indian Rural-Road Corpus (seed 2026)"
+    ],
+    "row_counts": {
+      "stretch_year": 81000,
+      "crashes": 54014
+    },
+    "years": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024
+    ],
+    "crash_years": [
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "years_label": "2016\u20132024",
+    "files": {
+      "stretch_year_dataset.csv": "4241f202ef82712c6efb0ebf46d8b4a31c543fa30648506fac441d3a3062ed23",
+      "crash_records.csv": "82d9a1da7746ebe04b385902aee668f95fb10c95d37ab1d118c48a8b80d52c92"
+    },
+    "generated_at": "2026-12-18T12:33:41.144851+00:00"
+  },
+  "variants": {
+    "struct": {
+      "champion_model": "XGBoost",
+      "champion_artifact": "variants/struct/xgb_model.joblib",
+      "hybrid_artifact": "variants/struct/hybrid_pipeline.joblib",
+      "n_features": 77,
+      "val_ap": 0.5465,
+      "test_metrics": {
+        "ap": 0.5383,
+        "roc_auc": 0.7995,
+        "recall_top5": 0.1729,
+        "recall_top10": 0.3037,
+        "precision_top10": 0.6567,
+        "brier": 0.1319,
+        "log_loss": 0.4189,
+        "ap_ci95": [
+          0.5205,
+          0.5563
+        ],
+        "recall_top10_ci95": [
+          0.2931,
+          0.3152
+        ]
+      },
+      "hybrid_test_metrics": {
+        "ap": 0.5109,
+        "roc_auc": 0.7908,
+        "recall_top5": 0.1634,
+        "recall_top10": 0.2865,
+        "precision_top10": 0.6194,
+        "brier": 0.1358,
+        "log_loss": 0.4269,
+        "ap_ci95": [
+          0.4923,
+          0.5291
+        ],
+        "recall_top10_ci95": [
+          0.2752,
+          0.2985
+        ]
+      },
+      "subgroups": {
+        "road_class": {
+          "DR": {
+            "n": 7120,
+            "ap": 0.1161
+          },
+          "NH": {
+            "n": 5548,
+            "ap": 0.6395
+          },
+          "SH": {
+            "n": 5332,
+            "ap": 0.3913
+          }
+        },
+        "terrain": {
+          "hilly": {
+            "n": 2004,
+            "ap": 0.4425
+          },
+          "plain": {
+            "n": 12386,
+            "ap": 0.5498
+          },
+          "rolling": {
+            "n": 3610,
+            "ap": 0.5452
+          }
+        },
+        "by_year": {
+          "2023": {
+            "n": 9000,
+            "ap": 0.5429
+          },
+          "2024": {
+            "n": 9000,
+            "ap": 0.5337
+          }
+        }
+      }
+    },
+    "counts": {
+      "champion_model": "Hybrid NN+L2 + Skip",
+      "champion_artifact": "variants/counts/hybrid_skip_pipeline.joblib",
+      "hybrid_artifact": "variants/counts/hybrid_pipeline.joblib",
+      "n_features": 90,
+      "val_ap": 0.5871,
+      "test_metrics": {
+        "ap": 0.5745,
+        "roc_auc": 0.811,
+        "recall_top5": 0.1835,
+        "recall_top10": 0.3225,
+        "precision_top10": 0.6972,
+        "brier": 0.1277,
+        "log_loss": 0.4081,
+        "ap_ci95": [
+          0.5557,
+          0.5921
+        ],
+        "recall_top10_ci95": [
+          0.3115,
+          0.333
+        ]
+      },
+      "hybrid_test_metrics": {
+        "ap": 0.5682,
+        "roc_auc": 0.8112,
+        "recall_top5": 0.1832,
+        "recall_top10": 0.3196,
+        "precision_top10": 0.6911,
+        "brier": 0.1278,
+        "log_loss": 0.4077,
+        "ap_ci95": [
+          0.55,
+          0.5854
+        ],
+        "recall_top10_ci95": [
+          0.3075,
+          0.3295
+        ]
+      },
+      "subgroups": {
+        "road_class": {
+          "DR": {
+            "n": 7120,
+            "ap": 0.1233
+          },
+          "NH": {
+            "n": 5548,
+            "ap": 0.6827
+          },
+          "SH": {
+            "n": 5332,
+            "ap": 0.4286
+          }
+        },
+        "terrain": {
+          "hilly": {
+            "n": 2004,
+            "ap": 0.4717
+          },
+          "plain": {
+            "n": 12386,
+            "ap": 0.5877
+          },
+          "rolling": {
+            "n": 3610,
+            "ap": 0.5781
+          }
+        },
+        "by_year": {
+          "2023": {
+            "n": 9000,
+            "ap": 0.5743
+          },
+          "2024": {
+            "n": 9000,
+            "ap": 0.5754
+          }
+        }
+      }
+    },
+    "full": {
+      "champion_model": "Hybrid NN+L2",
+      "champion_artifact": "variants/full/hybrid_pipeline.joblib",
+      "hybrid_artifact": "variants/full/hybrid_pipeline.joblib",
+      "n_features": 105,
+      "val_ap": 0.5846,
+      "test_metrics": {
+        "ap": 0.5694,
+        "roc_auc": 0.8109,
+        "recall_top5": 0.1827,
+        "recall_top10": 0.3178,
+        "precision_top10": 0.6872,
+        "brier": 0.1277,
+        "log_loss": 0.409,
+        "ap_ci95": [
+          0.5505,
+          0.5869
+        ],
+        "recall_top10_ci95": [
+          0.3087,
+          0.3297
+        ]
+      },
+      "hybrid_test_metrics": {
+        "ap": 0.5694,
+        "roc_auc": 0.8109,
+        "recall_top5": 0.1827,
+        "recall_top10": 0.3178,
+        "precision_top10": 0.6872,
+        "brier": 0.1277,
+        "log_loss": 0.409,
+        "ap_ci95": [
+          0.5505,
+          0.5869
+        ],
+        "recall_top10_ci95": [
+          0.3087,
+          0.3297
+        ]
+      },
+      "subgroups": {
+        "road_class": {
+          "DR": {
+            "n": 7120,
+            "ap": 0.1203
+          },
+          "NH": {
+            "n": 5548,
+            "ap": 0.6772
+          },
+          "SH": {
+            "n": 5332,
+            "ap": 0.4224
+          }
+        },
+        "terrain": {
+          "hilly": {
+            "n": 2004,
+            "ap": 0.4666
+          },
+          "plain": {
+            "n": 12386,
+            "ap": 0.5824
+          },
+          "rolling": {
+            "n": 3610,
+            "ap": 0.5752
+          }
+        },
+        "by_year": {
+          "2023": {
+            "n": 9000,
+            "ap": 0.5695
+          },
+          "2024": {
+            "n": 9000,
+            "ap": 0.5706
+          }
+        }
+      }
+    }
+  },
+  "ablation": [
+    {
+      "variant": "struct",
+      "champion": "XGBoost",
+      "n_features": 77,
+      "test_ap": 0.5383,
+      "test_ap_ci95": [
+        0.5205,
+        0.5563
+      ],
+      "recall_top10": 0.3037,
+      "brier": 0.1319,
+      "hybrid_ap": 0.5109,
+      "hybrid_brier": 0.1358
+    },
+    {
+      "variant": "counts",
+      "champion": "Hybrid NN+L2 + Skip",
+      "n_features": 90,
+      "test_ap": 0.5745,
+      "test_ap_ci95": [
+        0.5557,
+        0.5921
+      ],
+      "recall_top10": 0.3225,
+      "brier": 0.1277,
+      "hybrid_ap": 0.5682,
+      "hybrid_brier": 0.1278
+    },
+    {
+      "variant": "full",
+      "champion": "Hybrid NN+L2",
+      "n_features": 105,
+      "test_ap": 0.5694,
+      "test_ap_ci95": [
+        0.5505,
+        0.5869
+      ],
+      "recall_top10": 0.3178,
+      "brier": 0.1277,
+      "hybrid_ap": 0.5694,
+      "hybrid_brier": 0.1277
+    }
+  ],
+  "history_baseline_test": {
+    "ap": 0.4705,
+    "roc_auc": 0.7339,
+    "recall_top5": 0.175,
+    "recall_top10": 0.2986,
+    "precision_top10": 0.6456,
+    "brier": 0.1393,
+    "log_loss": 0.4444
+  }
 }
