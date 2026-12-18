@@ -1,0 +1,72 @@
+[
+  {
+    "prompt": 1,
+    "fs_risk_pct": "27.3%",
+    "band": "HIGH",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 2,
+    "fs_risk_pct": "54.2%",
+    "band": "CRITICAL",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 3,
+    "fs_risk_pct": "38.7%",
+    "band": "CRITICAL",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 4,
+    "fs_risk_pct": "53.8%",
+    "band": "CRITICAL",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 5,
+    "fs_risk_pct": "17.2%",
+    "band": "HIGH",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 6,
+    "fs_risk_pct": "43.5%",
+    "band": "CRITICAL",
+    "route": "M-struct",
+    "top_fix": "Speed-Step Transition Zone (Signs + Rumble + 6m Studs)"
+  },
+  {
+    "prompt": 7,
+    "fs_risk_pct": "27.3%",
+    "band": "HIGH",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 8,
+    "fs_risk_pct": "11.3%",
+    "band": "MODERATE",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 9,
+    "fs_risk_pct": "38.7%",
+    "band": "CRITICAL",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  },
+  {
+    "prompt": 10,
+    "fs_risk_pct": "51.1%",
+    "band": "CRITICAL",
+    "route": "M-counts",
+    "top_fix": "Speed Limit & Curve Warning Signage"
+  }
+]

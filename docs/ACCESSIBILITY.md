@@ -1,17 +1,28 @@
-# Colour Accessibility & CVD Verification Report (Part 3 §25 & §29)
+# Colour Accessibility & Browser Verification Report
 
-- **WCAG Contrast Gate (`web/scripts/check-contrast.mjs`):** All neutral text tokens (`--text`, `--text-secondary`, `--text-muted`) and all 10 semantic `-ink` accent tokens pass **>= 4.5:1** over `--panel-raised` and their composited `-soft` surfaces in both **Night** and **High-Contrast** themes.
-- **Non-colour redundancy:** Every risk band (`Low`, `Moderate`, `High`, `Very High`), provenance tag (`Stated`, `Inferred`, `Imputed`, `Calculated`, `Model`, `Assumed`, `Suggested`, `Unknown`), and tab readiness indicator (`Ready`, `Partial`, `Locked`) pairs colour tokens with icons and explicit text labels.
-- **Zero runtime browser errors:** Verified with Playwright headless Chromium across desktop (1440x900) and mobile (390x844) viewports.
+- **WCAG Contrast Gate (`web/scripts/check-contrast.mjs`):** All text tokens and accent ink pairs pass **>= 4.5:1**.
+- **Zero runtime browser errors:** Verified with Playwright headless Chromium across all 10 ready-made prompts and desktop/mobile viewports.
 
-## Colour-Vision Deficiency (Viénot 1999) Checks
+## 10-Prompt Browser Acceptance Table
+| # | FS Risk Next Year | Band | Route | Top Ranked Fix |
+|---|---|---|---|---|
+| 1 | 27.3% | HIGH | M-counts | Speed Limit & Curve Warning Signage |
+| 2 | 54.2% | CRITICAL | M-counts | Speed Limit & Curve Warning Signage |
+| 3 | 38.7% | CRITICAL | M-counts | Speed Limit & Curve Warning Signage |
+| 4 | 53.8% | CRITICAL | M-counts | Speed Limit & Curve Warning Signage |
+| 5 | 17.2% | HIGH | M-counts | Speed Limit & Curve Warning Signage |
+| 6 | 43.5% | CRITICAL | M-struct | Speed-Step Transition Zone (Signs + Rumble + 6m Studs) |
+| 7 | 27.3% | HIGH | M-counts | Speed Limit & Curve Warning Signage |
+| 8 | 11.3% | MODERATE | M-counts | Speed Limit & Curve Warning Signage |
+| 9 | 38.7% | CRITICAL | M-counts | Speed Limit & Curve Warning Signage |
+| 10 | 51.1% | CRITICAL | M-counts | Speed Limit & Curve Warning Signage |
 
-### Active Assess Screen (`03_assess_active_night.png`)
-- **Protanopia:** `docs/screenshots/cvd/03_assess_active_night_protanopia.png` (mean luminance=0.1215, std=0.1491)
-- **Deuteranopia:** `docs/screenshots/cvd/03_assess_active_night_deuteranopia.png` (mean luminance=0.1217, std=0.149)
-- **Tritanopia:** `docs/screenshots/cvd/03_assess_active_night_tritanopia.png` (mean luminance=0.1217, std=0.152)
-
-### Case Twin & Fixes (`05_case_twin_fixes.png`)
-- **Protanopia:** `docs/screenshots/cvd/05_case_twin_fixes_protanopia.png` (mean luminance=0.1041, std=0.1294)
-- **Deuteranopia:** `docs/screenshots/cvd/05_case_twin_fixes_deuteranopia.png` (mean luminance=0.1057, std=0.1334)
-- **Tritanopia:** `docs/screenshots/cvd/05_case_twin_fixes_tritanopia.png` (mean luminance=0.1082, std=0.1395)
+## CVD Simulations
+### Assess Active
+- **Protanopia:** `docs/screenshots/cvd/03_assess_active_protanopia.png` (mean luminance=0.0966)
+- **Deuteranopia:** `docs/screenshots/cvd/03_assess_active_deuteranopia.png` (mean luminance=0.0964)
+- **Tritanopia:** `docs/screenshots/cvd/03_assess_active_tritanopia.png` (mean luminance=0.0958)
+### Fixes Ranked
+- **Protanopia:** `docs/screenshots/cvd/04_fixes_ranked_protanopia.png` (mean luminance=0.0927)
+- **Deuteranopia:** `docs/screenshots/cvd/04_fixes_ranked_deuteranopia.png` (mean luminance=0.0933)
+- **Tritanopia:** `docs/screenshots/cvd/04_fixes_ranked_tritanopia.png` (mean luminance=0.0943)
