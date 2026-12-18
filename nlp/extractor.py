@@ -135,6 +135,26 @@ def extract_from_message(
                     if _quote_exists_in_text(q_str, text) and hname not in merged_hints:
                         merged_hints[hname] = q_str
 
+            llm_whatif = llm_out.get("whatif_edits") or {}
+            if isinstance(llm_whatif, dict):
+                for wname, wobj in llm_whatif.items():
+                    if not isinstance(wobj, dict) or wobj.get("value") is None:
+                        continue
+                    q_str = str(wobj.get("quote", ""))
+                    if not _quote_exists_in_text(q_str, text):
+                        continue
+                    v_clean, err = _validate_field_against_registry(wname, wobj["value"], fields_map)
+                    if err:
+                        warnings.append(err)
+                        continue
+                    if wname not in whatif_edits:
+                        whatif_edits[wname] = {
+                            "value": v_clean,
+                            "source": "Stated",
+                            "quote": q_str,
+                            "approximate": False,
+                        }
+
             if llm_out.get("intent") in ("whatif", "correct", "budget", "new_stretch", "compare_cases") and intent == "describe":
                 intent = llm_out["intent"]
 

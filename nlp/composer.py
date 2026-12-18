@@ -178,19 +178,33 @@ def compose_reply(
 
     # Build compact structured JSON payload for narrator LLM (strictly verified via verify_numbers)
     twin = case_result.get("twin") or {}
+    fixes_list = (twin.get("fixes") or {}).get("recommended_fixes") or []
     payload = {
         "language": lang,
         "scored": case_result.get("scored"),
         "risk": twin.get("risk", {}),
+        "headline_fs_risk_pct": round(float((twin.get("risk") or {}).get("risk_prob") or 0) * 100, 1),
         "fixes": twin.get("fixes", {}).get("default_bundle", {}),
+        "fixes_top3": [
+            {
+                "name": f.get("name"),
+                "cost_inr": f.get("cost_inr"),
+                "estimated_fs_avoided_yr": f.get("estimated_fs_avoided_yr"),
+                "cost_tag": "Assumed placeholder" if f.get("is_placeholder_cost", True) else f.get("source_type"),
+            }
+            for f in fixes_list[:3]
+        ],
         "safe_speed": twin.get("safe_speed", {}).get("dry_car", {}),
         "defects": [f["title"] for f in twin.get("defects", {}).get("flags", [])],
         "next_question": (case_result.get("next_questions") or [{}])[0].get("question"),
         "warnings": warnings or [],
     }
     sys_prompt = (
-        f"Summarize the road-safety assessment JSON below in {lang} (English/Hindi/Telugu) in 3-4 clear sentences. "
-        "Quote ONLY numbers that appear in the JSON. Never invent numbers, percentages, costs, or extra recommendations."
+        "You are a concise road-safety engineering assistant. Explain the structured assessment JSON to a road engineer "
+        f"in {lang} (3 to 4 sentences). Rules: Lead with the fatal-or-serious (FS) crash risk % next year and band, "
+        "state the top SHAP reasons why, and name the highest FS-avoided-per-rupee fix if available. "
+        "Quote ONLY numbers that appear in the JSON payload. Never invent or round into new numbers. "
+        "If costs are Assumed placeholder, say so briefly. If fields are missing, mention the top next_question."
     )
     llm_prose = narrate_text(sys_prompt, json.dumps(payload))
     if llm_prose and verify_numbers(llm_prose, payload):

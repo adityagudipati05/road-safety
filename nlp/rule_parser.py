@@ -100,18 +100,72 @@ def _detect_intent(text_norm: str, fields_found: Dict[str, Any], hints_found: Di
     return "describe"
 
 
+WHATIF_SPLIT_RE = re.compile(
+    r"\b(what\s+if|suppose|if\s+i\s+add|if\s+we\s+add|if\s+i\s+reduce|if\s+we\s+cut|if\s+i\s+put)\b",
+    re.IGNORECASE,
+)
+
+
+def _parse_whatif_edits(edits_norm: str) -> Dict[str, Any]:
+    """Parse ONLY the post-trigger segment of a message into whatif_edits."""
+    edits: Dict[str, Any] = {}
+    if not edits_norm.strip():
+        return edits
+    low = edits_norm.lower()
+
+    m_lit = re.search(r"\b(?:add|install|put|turn\s+on|with)[^.;\n]{0,30}\b(?:street\s*)?lights?\b|\blighting\b", low)
+    if m_lit:
+        _add_field(edits, "street_lit", 1, "Stated", m_lit.group(0).strip())
+    elif re.search(r"\b(remove\s+(?:street\s*)?lights?|unlit)\b", low):
+        _add_field(edits, "street_lit", 0, "Stated", "remove street lights")
+
+    for t_field, pat in [
+        ("has_chevrons", r"\bchevrons?\b"),
+        ("has_solar_studs", r"\b(?:solar\s+)?studs?\b"),
+        ("has_rumble_strips", r"\brumble\s+strips?\b"),
+        ("has_speed_signs", r"\bspeed\s+signs?\b"),
+        ("shoulder_paved", r"\bpav(?:e|ed)\s+shoulders?\b"),
+    ]:
+        m_t = re.search(pat, low)
+        if m_t:
+            _add_field(edits, t_field, 1, "Stated", m_t.group(0))
+
+    lim_matches = list(
+        re.finditer(
+            r"(?:(?:cut|reduce|lower|drop|set|change)(?:\s+the)?\s+(?:speed\s+)?limit\s+to|limit\s+to|speed\s+to)\s*(\d{2,3})\s*(km/?h|kmph|mph)?",
+            low,
+        )
+    )
+    if lim_matches:
+        last_m = lim_matches[-1]
+        spd = float(last_m.group(1))
+        if last_m.group(2) and "mph" in last_m.group(2):
+            spd = round(spd * 1.60934)
+        _add_field(edits, "posted_speed_limit_kmh", spd, "Stated", last_m.group(0).strip())
+
+    return edits
+
+
 def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, Any]:
     """Deterministically parse a user description into structured case fields, hints, segments, and intent."""
-    norm = normalize_digits(text)
+    full_norm = normalize_digits(text)
+    split_m = WHATIF_SPLIT_RE.search(full_norm)
+    if split_m:
+        base_norm = full_norm[: split_m.start()].strip()
+        edits_norm = full_norm[split_m.start() :].strip()
+    else:
+        base_norm = full_norm
+        edits_norm = ""
+
+    norm = base_norm
     low = norm.lower()
 
     fields: Dict[str, Any] = {}
     hints: Dict[str, str] = {}
-    whatif_edits: Dict[str, Any] = {}
+    whatif_edits: Dict[str, Any] = _parse_whatif_edits(edits_norm)
     segments: List[Dict[str, Any]] = []
-    is_whatif = bool(re.search(r"\b(what if|suppose|if i add|if we add|if i reduce|if we cut|if i put)\b", low))
     is_corr = bool(re.search(r"\b(actually|correction|instead of|make it|change to)\b", low))
-    target_bucket = whatif_edits if is_whatif else fields
+    target_bucket = fields
 
     # 1. Road class
     m = re.search(r"\b(nh|national\s+highway)(?:[-\s]*\d+)?\b", low)
@@ -172,8 +226,11 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
         _add_field(fields, "lane_config", "single", "Stated", re.search(r"\b(single[- ]lane|1[- ]lane|one[- ]lane)\b", low).group(0))
         _add_field(fields, "carriageway_width_m", 3.75, "Inferred", "single lane")
 
-    # Explicit width like "two-lane 7 m" or "width 5.5 m" or "24 ft"
-    m_w2 = re.search(r"(?:width\s*(?:is|of)?\s*|two[- ]lane\s*|intermediate\s*|single[- ]lane\s*)(\d+(?:\.\d+)?)\s*(m|metre|metres|meter|meters|ft|feet)\b", low)
+    # Explicit width like "two-lane 7 m", "intermediate lane 5.5 m", "width 5.5 m" or "24 ft"
+    m_w2 = re.search(
+        r"(?:width\s*(?:is|of)?\s*|(?:four[- ]lane(?:\s+divided)?|two[- ]lane|intermediate(?:[- ]lane)?|single[- ]lane)\s+)(\d+(?:\.\d+)?)\s*(m|metre|metres|meter|meters|ft|feet)\b",
+        low,
+    )
     if m_w2:
         val_w = float(m_w2.group(1))
         if m_w2.group(2) in ("ft", "feet"):
@@ -201,7 +258,7 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
         _add_field(target_bucket, "is_curve", 1 if mid_r < 500 else 0, "Calculated", m_rrange.group(0))
     elif m_rad:
         rv = float(m_rad.group(1))
-        approx = any(w in low for w in ("around", "about", "roughly", "~"))
+        approx = any(w in m_rad.group(0) for w in ("around", "about", "roughly", "~"))
         _add_field(target_bucket, "min_curve_radius_m", rv, "Stated", m_rad.group(0).strip(), approximate=approx, correction=is_corr)
         _add_field(target_bucket, "is_curve", 1 if rv < 500 else 0, "Calculated", m_rad.group(0).strip())
     elif m_corr_rad:
@@ -250,10 +307,23 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
     elif re.search(r"\bt-junction\b", low):
         _add_field(fields, "junction_count", 1, "Stated", "T-junction")
 
-    # 9. Speed limit & observed speed (km/h or mph)
-    m_lim = re.search(r"(?:limit(?:\s+is|\s+to)?|speed\s+limit(?:\s+is|\s+to)?|reduce(?:\s+the)?\s+limit\s+to|cut(?:\s+the)?\s+limit\s+to)\s*(\d+)\s*(km/?h|kmph|mph)?", low)
+    # 9. v85 / 85th-percentile operating speed & posted speed limit (km/h or mph)
+    v85_pat = r"(?:v85|85th\s+percentile)(?:\s+speed)?\s*(?:is|of|=|:)?\s*(\d{2,3})\s*(km/?h|kmph|mph)?"
+    m_v85 = re.search(v85_pat, low)
+    if m_v85:
+        v85 = float(m_v85.group(1))
+        if m_v85.group(2) and "mph" in m_v85.group(2).lower():
+            v85 = round(v85 * 1.60934)
+        _add_field(fields, "v85_speed_kmh", v85, "Stated", m_v85.group(0).strip(), correction=is_corr)
+
+    # Strip v85 phrase before running generic "NN km/h" fallback so v85 is never mistaken for posted limit
+    low_no_v85 = re.sub(v85_pat, " ", low)
+    m_lim = re.search(
+        r"(?:speed\s+limit(?:\s+is|\s+to)?|limit(?:\s+is|\s+to)?|reduce(?:\s+the)?\s+limit\s+to|cut(?:\s+the)?\s+limit\s+to)\s*(\d+)\s*(km/?h|kmph|mph)?",
+        low_no_v85,
+    )
     if not m_lim:
-        m_lim = re.search(r"\b(\d{2,3})\s*(km/?h|kmph|mph)\b", low)
+        m_lim = re.search(r"\b(\d{2,3})\s*(km/?h|kmph|mph)\b", low_no_v85)
     if m_lim:
         spd = float(m_lim.group(1))
         unit = (m_lim.group(2) or "km/h").lower()
@@ -261,19 +331,37 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
             spd = round(spd * 1.60934)
         _add_field(target_bucket, "posted_speed_limit_kmh", spd, "Stated", m_lim.group(0).strip(), correction=is_corr)
 
-    # 10. Traffic & vague hints ("lots of trucks", "heavy traffic", "tractors")
+    # 9b. Enforcement type
+    if re.search(r"\b(camera\s+enforcement|speed\s+cameras?|cctv\s+enforcement)\b", low):
+        _add_field(fields, "enforcement_type", "camera", "Stated", re.search(r"\b(camera\s+enforcement|speed\s+cameras?|cctv\s+enforcement)\b", low).group(0))
+    elif re.search(r"\b(police\s+patrol|highway\s+patrol|patrol)\b", low):
+        _add_field(fields, "enforcement_type", "patrol", "Stated", re.search(r"\b(police\s+patrol|highway\s+patrol|patrol)\b", low).group(0))
+    elif re.search(r"\b(no\s+enforcement|unenforced)\b", low):
+        _add_field(fields, "enforcement_type", "none", "Stated", re.search(r"\b(no\s+enforcement|unenforced)\b", low).group(0))
+
+    # 10. Traffic shares, AADT & vague hints ("lots of trucks", "tractors")
     m_hv = re.search(r"(\d+)\s*%\s*(?:trucks?|heavy\s+vehicles?|buses)", low)
     if m_hv:
         _add_field(fields, "heavy_vehicle_share", round(float(m_hv.group(1)) / 100.0, 3), "Stated", m_hv.group(0))
     elif re.search(r"\b(lots\s+of\s+trucks|many\s+trucks|heavy\s+trucks|truck\s+corridor)\b", low):
         hints["heavy_vehicle_share"] = re.search(r"\b(lots\s+of\s+trucks|many\s+trucks|heavy\s+trucks|truck\s+corridor)\b", low).group(0)
 
+    m_tw_share = re.search(r"(\d{1,3})\s*%\s*(?:two[- ]?wheelers?|2[- ]?wheelers?|bikes?|motorcycles?)", low)
+    if not m_tw_share:
+        m_tw_share = re.search(r"(?:two[- ]?wheelers?|2[- ]?wheelers?|bikes?|motorcycles?)\s*(?:are|is|share|of|:)?\s*(\d{1,3})\s*%", low)
+    if m_tw_share:
+        tw_pct = float(m_tw_share.group(1))
+        if 0 <= tw_pct <= 95:
+            _add_field(fields, "two_wheeler_share", round(tw_pct / 100.0, 3), "Stated", m_tw_share.group(0).strip())
+
     if re.search(r"\b(tractors?|bullock\s+carts?|slow\s+vehicles?)\b", low):
         hints["slow_vehicle_share"] = re.search(r"\b(tractors?|bullock\s+carts?|slow\s+vehicles?)\b", low).group(0)
 
-    m_aadt = re.search(r"(\d{3,5})\s*(?:vehicles?\s*(?:/|per)\s*day|aadt|vpd)", low)
+    m_aadt = re.search(r"(\d[\d,]{2,7})\s*(?:vehicles?\s*(?:/|per)\s*day|aadt|vpd)\b", low)
+    if not m_aadt:
+        m_aadt = re.search(r"\baadt\s*(?:of|is|=|:)?\s*(\d[\d,]{2,7})\b", low)
     if m_aadt:
-        _add_field(fields, "aadt", float(m_aadt.group(1)), "Stated", m_aadt.group(0))
+        _add_field(fields, "aadt", float(m_aadt.group(1).replace(",", "")), "Stated", m_aadt.group(0))
     elif re.search(r"\b(heavy\s+traffic|busy\s+highway|high\s+traffic)\b", low):
         hints["aadt"] = re.search(r"\b(heavy\s+traffic|busy\s+highway|high\s+traffic)\b", low).group(0)
 
@@ -348,7 +436,7 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
             _add_field(target_bucket, t_field, 1, "Stated", re.search(pos_pat, low).group(0))
 
     # 14. Crash history (strictly distinguishing total vs 3y vs breakdowns)
-    m_3y = re.search(r"(\d+|one|two|three|four|five|six|ten)\s+(?:(fatal)\s+)?(?:crashes|accidents)\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3\s+years", low)
+    m_3y = re.search(r"(\d+|one|two|three|four|five|six|ten)\s+(?:(fatal)\s+)?(?:crash(?:es)?|accidents?)\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3\s+years", low)
     if m_3y:
         cnt = int(NUMBER_WORDS.get(m_3y.group(1), m_3y.group(1)))
         if m_3y.group(2):
@@ -356,16 +444,16 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
         else:
             _add_field(fields, "crashes_prev_3y", cnt, "Stated", m_3y.group(0))
 
-    m_tot = re.search(r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:total\s+)?(?:crashes|accidents)(?!\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3\s+years)", low)
+    m_tot = re.search(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:total\s+)?(?:crash(?:es)?|accidents?)\b(?!\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3)", low)
     if m_tot:
         cnt = int(NUMBER_WORDS.get(m_tot.group(1), m_tot.group(1)))
         _add_field(fields, "crashes_total", cnt, "Stated", m_tot.group(0))
 
-    m_fat = re.search(r"(\d+|one|two|three|four|five)\s+fatal(?:\s+crashes?)?(?!\s+crashes?\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3)", low)
+    m_fat = re.search(r"\b(\d+|one|two|three|four|five)\s+fatal(?:\s+(?:crash(?:es)?|accidents?))?\b(?!\s+in\s+(?:the\s+)?(?:last|past|prev(?:ious)?)\s+3)", low)
     if m_fat:
         _add_field(fields, "fatal_crashes", int(NUMBER_WORDS.get(m_fat.group(1), m_fat.group(1))), "Stated", m_fat.group(0))
 
-    m_ser = re.search(r"(\d+|one|two|three|four|five)\s+serious(?:\s+crashes?)?", low)
+    m_ser = re.search(r"\b(\d+|one|two|three|four|five)\s+serious(?:\s+(?:crash(?:es)?|accidents?))?\b", low)
     if m_ser:
         _add_field(fields, "serious_crashes", int(NUMBER_WORDS.get(m_ser.group(1), m_ser.group(1))), "Stated", m_ser.group(0))
 
@@ -398,6 +486,37 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
     m_dth = re.search(r"(\d+)\s+(?:deaths?|killed|fatalities)", low)
     if m_dth:
         _add_field(fields, "deaths", int(m_dth.group(1)), "Stated", m_dth.group(0))
+
+    # 14b. Evaluation context (strictly gated on evaluation verb or "for a <vehicle>")
+    has_eval_trigger = bool(
+        re.search(r"\b(?:evaluate|assess|check|test)\b", low)
+        or re.search(r"\bfor\s+(?:a|an)\s+(?:two[- ]?wheeler|2[- ]?wheeler|car|truck|bus|tractor(?:\s+or\s+slow)?|pedestrian)\b", low)
+    )
+    if has_eval_trigger:
+        m_ec = re.search(
+            r"\b(?:evaluate|assess|check|test|for\s+(?:a|an)\s+(?:two[- ]?wheeler|2[- ]?wheeler|car|truck|bus|tractor(?:\s+or\s+slow)?|pedestrian))\b.*",
+            low,
+        )
+        eval_clause = m_ec.group(0) if m_ec else low
+        m_el = re.search(r"\b(?:at\s+(night)|during\s+(?:the\s+)?(day|night)|(dawn|dusk)|in\s+(?:the\s+)?(daytime))\b", eval_clause)
+        if m_el:
+            if m_el.group(1) or m_el.group(2) == "night":
+                _add_field(fields, "eval_light", "night", "Stated", m_el.group(0))
+            elif m_el.group(3):
+                _add_field(fields, "eval_light", "dawn_dusk", "Stated", m_el.group(0))
+            else:
+                _add_field(fields, "eval_light", "day", "Stated", m_el.group(0))
+        m_ew = re.search(r"\bin\s+(rain|fog|dust|clear\s+weather)\b|\b(rainy|foggy|dusty)\b", eval_clause)
+        if m_ew:
+            tok = (m_ew.group(1) or m_ew.group(2) or "").split()[0]
+            w_map = {"rain": "rain", "rainy": "rain", "fog": "fog", "foggy": "fog", "dust": "dust", "dusty": "dust", "clear": "clear"}
+            if tok in w_map:
+                _add_field(fields, "eval_weather", w_map[tok], "Stated", m_ew.group(0))
+        m_ev = re.search(r"\bfor\s+(?:a|an)\s+(two[- ]?wheeler|2[- ]?wheeler|car|truck|bus|tractor(?:\s+or\s+slow)?|pedestrian)\b", eval_clause)
+        if m_ev:
+            raw_v = m_ev.group(1)
+            v_norm = "two_wheeler" if "wheeler" in raw_v else ("tractor_or_slow" if "tractor" in raw_v else raw_v)
+            _add_field(fields, "eval_primary_vehicle", v_norm, "Stated", m_ev.group(0))
 
     # 15. Budget extraction
     m_b = re.search(r"(?:₹|rs\.?|inr|budget(?:\s+is|\s+of)?|have)?\s*(\d+(?:\.\d+)?)\s*(lakh|lakhs|crore|crores)\b", low)
@@ -437,7 +556,7 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
         elif stripped in ("no", "n", "false", "nahi"):
             _add_field(fields, pending_field, 0, "Stated", norm.strip())
 
-    intent = _detect_intent(norm, fields, hints, whatif_edits)
+    intent = _detect_intent(full_norm, fields, hints, whatif_edits)
     return {
         "intent": intent,
         "fields": fields,

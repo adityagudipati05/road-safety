@@ -135,21 +135,37 @@ def process_chat_turn(
         txt = compose_reply("out_of_scope", active_case, prev_res, warnings=ext["warnings"], use_llm=False)
         return {"active_case_id": active_id, "intent": "out_of_scope", "case": active_case, "result": prev_res, "assistant_text": txt, "next_questions": [], "warnings": ext["warnings"]}
 
-    if intent == "whatif" and results_map.get(active_id, {}).get("scored"):
-        prev_res = results_map[active_id]
-        edits = {k: v["value"] for k, v in ext.get("whatif_edits", {}).items()}
+    def _run_whatif_for_case(c_obj: Dict[str, Any], res_obj: Dict[str, Any], edits_dict: Dict[str, Any]) -> Dict[str, Any]:
         from engine.case_runner import _load_registry_and_models
         ctx = _load_registry_and_models()
-        vbundle = ctx["models"][prev_res["variant_used"]]
-        raw_for_wi = {k: v.get("value") for k, v in active_case["fields"].items() if v.get("value") is not None}
+        vbundle = ctx["models"][res_obj["variant_used"]]
+        raw_for_wi = {k: v.get("value") for k, v in c_obj["fields"].items() if v.get("value") is not None}
         raw_for_wi["stretch_id"] = active_id
-        # Merge median imputed fields for missing model columns so what-if runs cleanly
-        for col in prev_res.get("imputed_fields", []):
+        for col in res_obj.get("imputed_fields", []):
             if col not in raw_for_wi:
-                raw_for_wi[col] = prev_res["twin"]["conditions"].get(col)
-        wi_res = run_whatif_simulation(raw_for_wi, edits, vbundle["champion"])
+                raw_for_wi[col] = res_obj["twin"]["conditions"].get(col)
+        return run_whatif_simulation(raw_for_wi, edits_dict, vbundle["champion"])
+
+    whatif_edits_map = {k: v["value"] for k, v in ext.get("whatif_edits", {}).items()}
+
+    if intent == "whatif" and not ext.get("fields") and results_map.get(active_id, {}).get("scored"):
+        prev_res = results_map[active_id]
+        wi_res = _run_whatif_for_case(active_case, prev_res, whatif_edits_map)
+        active_case["whatif_edits"] = dict(whatif_edits_map)
+        prev_res["whatif_edits"] = dict(whatif_edits_map)
+        prev_res["whatif"] = wi_res
         txt = compose_reply("whatif", active_case, prev_res, whatif_res=wi_res, warnings=ext["warnings"], use_llm=use_llm)
-        return {"active_case_id": active_id, "intent": "whatif", "case": active_case, "result": prev_res, "whatif": wi_res, "assistant_text": txt, "next_questions": prev_res.get("next_questions", []), "warnings": ext["warnings"]}
+        return {
+            "active_case_id": active_id,
+            "intent": "whatif",
+            "case": active_case,
+            "result": prev_res,
+            "whatif": wi_res,
+            "whatif_edits": dict(whatif_edits_map),
+            "assistant_text": txt,
+            "next_questions": prev_res.get("next_questions", []),
+            "warnings": ext["warnings"],
+        }
 
     if intent == "budget":
         budget_inr = ext["fields"].get("budget_inr", {}).get("value") or 1000000
@@ -160,7 +176,7 @@ def process_chat_turn(
         txt = compose_reply("budget", active_case, results_map.get(active_id), budget_res=b_res, warnings=ext["warnings"], use_llm=use_llm)
         return {"active_case_id": active_id, "intent": "budget", "case": active_case, "result": results_map.get(active_id), "budget": b_res, "assistant_text": txt, "next_questions": [], "warnings": ext["warnings"]}
 
-    # Normal describe / correct / answer_followup
+    # Normal describe / correct / answer_followup (also handles combo describe + what-if or describe + budget)
     prev_res = results_map.get(active_id)
     old_score = prev_res["twin"]["risk"]["risk_score"] if prev_res and prev_res.get("scored") else None
     old_safe = prev_res["twin"]["safe_speed"]["dry_car"].get("curve_safe_speed_kmh") if prev_res and prev_res.get("scored") else None
@@ -185,6 +201,21 @@ def process_chat_turn(
         else:
             new_res["case"]["pending_field"] = None
 
+    wi_res = None
+    if whatif_edits_map:
+        new_res["case"]["whatif_edits"] = dict(whatif_edits_map)
+        new_res["whatif_edits"] = dict(whatif_edits_map)
+        if new_res.get("scored"):
+            wi_res = _run_whatif_for_case(new_res["case"], new_res, whatif_edits_map)
+            new_res["whatif"] = wi_res
+
+    b_res = None
+    budget_val = updated_case["fields"].get("budget_inr", {}).get("value")
+    if budget_val and new_res.get("scored"):
+        scored_twins = [new_res["twin"]] + [r["twin"] for cid, r in results_map.items() if cid != active_id and r.get("scored")]
+        b_res = optimize_budget(scored_twins, budget_inr=float(budget_val))
+        new_res["budget"] = b_res
+
     cases_map[active_id] = new_res["case"]
     results_map[active_id] = new_res
 
@@ -194,13 +225,22 @@ def process_chat_turn(
         new_safe = new_res["twin"]["safe_speed"]["dry_car"].get("curve_safe_speed_kmh")
         diff = {"old_score": old_score, "new_score": new_score, "old_safe": old_safe, "new_safe": new_safe}
 
-    txt = compose_reply(intent, new_res["case"], new_res, diff=diff, warnings=ext["warnings"], use_llm=use_llm)
+    if wi_res is not None:
+        base_txt = compose_reply("describe", new_res["case"], new_res, diff=diff, warnings=ext["warnings"], use_llm=use_llm)
+        wi_txt = compose_reply("whatif", new_res["case"], new_res, whatif_res=wi_res, warnings=ext["warnings"], use_llm=False)
+        txt = f"{base_txt}\n\n{wi_txt}"
+    else:
+        txt = compose_reply(intent, new_res["case"], new_res, diff=diff, budget_res=b_res, warnings=ext["warnings"], use_llm=use_llm)
+
     return {
         "active_case_id": active_id,
         "intent": intent,
         "case": new_res["case"],
         "result": new_res,
         "diff": diff,
+        "whatif": wi_res,
+        "whatif_edits": dict(whatif_edits_map) if whatif_edits_map else None,
+        "budget": b_res,
         "assistant_text": txt,
         "next_questions": new_res.get("next_questions", []),
         "warnings": ext["warnings"],
