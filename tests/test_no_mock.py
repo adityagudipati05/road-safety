@@ -13,10 +13,6 @@ SCAN_DIRS = ["api", "engine", "nlp", "ml", "web/src"]
 ALLOWLIST_FILES = {
     "api/routers/analytics.py",  # will be relocated into api/routers/explorer.py
     "api/routers/explorer.py",
-    "web/src/tabs/OverviewTab.jsx",
-    "web/src/tabs/PriorityListTab.jsx",
-    "web/src/tabs/AnalyticsTab.jsx",
-    "web/src/tabs/ExplorerTab.jsx",
 }
 
 FORBIDDEN_LITERALS = [
@@ -56,7 +52,7 @@ def test_no_mock_or_silent_fallbacks_in_product_path():
                 for m in pat.finditer(text):
                     violations.append(f"{rel}: {desc} -> '{m.group(0)}'")
 
-            if "Math.random" in text and rel != "web/src/sim/DriveSimulation.jsx":
-                violations.append(f"{rel}: Math.random forbidden outside simulation animation jitter")
+            if "Math.random" in text:
+                violations.append(f"{rel}: Math.random forbidden in product code")
 
     assert not violations, "Mock/fallback scan failed:\n" + "\n".join(violations)

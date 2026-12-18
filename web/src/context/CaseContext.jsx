@@ -4,7 +4,6 @@ import { api } from '../api/client.js';
 const CaseContext = createContext(null);
 
 const STORAGE_SESSION_KEY = 'rsdt_session_id_v2';
-const STORAGE_THEME_KEY = 'rsdt_theme_v2';
 
 export function CaseProvider({ children }) {
   const [health, setHealth] = useState(null);
@@ -23,36 +22,15 @@ export function CaseProvider({ children }) {
   const [activeResult, setActiveResult] = useState(null);
   const [messages, setMessages] = useState([]);
   const [readiness, setReadiness] = useState({});
-  const [intake, setIntake] = useState(null);
   const [lastDiff, setLastDiff] = useState(null);
   const [nextQuestions, setNextQuestions] = useState([]);
   const [warnings, setWarnings] = useState([]);
+  const [whatifEdits, setWhatifEdits] = useState(null);
   const [mode, setMode] = useState('dry');
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_THEME_KEY) || 'night';
-    } catch {
-      return 'night';
-    }
-  });
   const [draftPrompt, setDraftPrompt] = useState('');
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'high-contrast') {
-      root.setAttribute('data-theme', 'high-contrast');
-    } else {
-      root.removeAttribute('data-theme');
-    }
-    try {
-      localStorage.setItem(STORAGE_THEME_KEY, theme);
-    } catch {
-      // ignore storage failure
-    }
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'night' ? 'high-contrast' : 'night'));
+    document.documentElement.removeAttribute('data-theme');
   }, []);
 
   useEffect(() => {
@@ -89,21 +67,18 @@ export function CaseProvider({ children }) {
       setActiveCase(foundCase);
       const res = aid ? (s.results || {})[aid] || s.active_result || null : null;
       setActiveResult(res);
+      setWhatifEdits(res?.whatif_edits || foundCase?.whatif_edits || null);
       if (aid) {
         try {
           const r = await api.getCaseReadiness(aid);
           setReadiness(r.tabs || {});
-          setIntake(r.intake || null);
         } catch {
           setReadiness(res?.readiness || {});
-          setIntake(res?.intake || null);
         }
       } else {
         setReadiness({});
-        setIntake(null);
       }
     } catch {
-      // Session expired or backend unavailable -> reset cleanly
       setSessionId(null);
       setCases([]);
       setActiveCaseId(null);
@@ -111,7 +86,7 @@ export function CaseProvider({ children }) {
       setActiveResult(null);
       setMessages([]);
       setReadiness({});
-      setIntake(null);
+      setWhatifEdits(null);
     }
   }, []);
 
@@ -136,8 +111,8 @@ export function CaseProvider({ children }) {
     setLastDiff(resp.diff || null);
     setNextQuestions(resp.next_questions || []);
     setWarnings(resp.warnings || []);
+    setWhatifEdits(resp.whatif_edits || resp.result?.whatif_edits || resp.case?.whatif_edits || null);
     if (resp.result?.readiness) setReadiness(resp.result.readiness);
-    if (resp.result?.intake) setIntake(resp.result.intake);
     if (resp.session_id) {
       api
         .getSession(resp.session_id)
@@ -150,26 +125,6 @@ export function CaseProvider({ children }) {
     }
   }, []);
 
-  const selectCase = useCallback(
-    async (cid) => {
-      if (!sessionId || !cid) return;
-      setActiveCaseId(cid);
-      const found = cases.find((c) => c.case_id === cid) || null;
-      setActiveCase(found);
-      try {
-        const s = await api.getSession(sessionId);
-        const res = (s.results || {})[cid] || null;
-        setActiveResult(res);
-        const r = await api.getCaseReadiness(cid);
-        setReadiness(r.tabs || {});
-        setIntake(r.intake || null);
-      } catch {
-        // ignore
-      }
-    },
-    [sessionId, cases]
-  );
-
   const patchCaseField = useCallback(
     async (fields, conditions = {}, label = null) => {
       if (!activeCaseId) return null;
@@ -181,7 +136,6 @@ export function CaseProvider({ children }) {
       setActiveCase(resp.case || null);
       setActiveResult(resp.result || null);
       if (resp.result?.readiness) setReadiness(resp.result.readiness);
-      if (resp.result?.intake) setIntake(resp.result.intake);
       if (resp.result?.next_questions) setNextQuestions(resp.result.next_questions);
       if (sessionId) {
         api.getSession(sessionId).then((s) => setCases(s.cases || [])).catch(() => {});
@@ -211,10 +165,12 @@ export function CaseProvider({ children }) {
     setActiveResult(null);
     setMessages([]);
     setReadiness({});
-    setIntake(null);
     setLastDiff(null);
     setNextQuestions([]);
     setWarnings([]);
+    setWhatifEdits(null);
+    setMode('dry');
+    setDraftPrompt('');
   }, [sessionId]);
 
   return (
@@ -230,18 +186,15 @@ export function CaseProvider({ children }) {
         activeResult,
         messages,
         readiness,
-        intake,
         lastDiff,
         nextQuestions,
         warnings,
+        whatifEdits,
         mode,
         setMode,
-        theme,
-        toggleTheme,
         draftPrompt,
         setDraftPrompt,
         applyChatResponse,
-        selectCase,
         patchCaseField,
         syncFromSession,
         resetSession,

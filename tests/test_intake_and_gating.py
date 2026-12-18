@@ -30,11 +30,11 @@ def test_every_feature_listed_in_tab_requirements_exists_in_frontend():
     )
     assert len(feature_ids) >= 20
     assert "BeforeAfterRoad" in frontend_text
-    assert "PlanView" in frontend_text
-    assert "LongProfileView" in frontend_text
-    assert "CrossSectionView" in frontend_text
-    assert "DriveSimulation" in frontend_text
-    assert "RiskGauge" in frontend_text
+    assert "FixesTab" in frontend_text
+    assert "SafeSpeedTab" in frontend_text
+    assert "PlanTab" in frontend_text
+    assert "AssessTab" in frontend_text
+    assert "NeedMissingNotice" in frontend_text
 
 
 def test_empty_case_locks_every_dependent_tab_and_allows_assess():
