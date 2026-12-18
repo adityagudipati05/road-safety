@@ -6,6 +6,7 @@ import { AssessTab } from './tabs/AssessTab.jsx';
 import { FixesTab } from './tabs/FixesTab.jsx';
 import { SafeSpeedTab } from './tabs/SafeSpeedTab.jsx';
 import { PlanTab } from './tabs/PlanTab.jsx';
+import { SimulationTab } from './tabs/SimulationTab.jsx';
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
               <Route path="/fixes" element={<FixesTab />} />
               <Route path="/speed" element={<SafeSpeedTab />} />
               <Route path="/plan" element={<PlanTab />} />
+              <Route path="/simulation" element={<SimulationTab />} />
             </Routes>
           </main>
 

@@ -8,6 +8,7 @@ export const NAV_TABS = [
   { to: '/fixes', label: 'Fixes', activeClass: 'border-gold text-gold-ink bg-gold-soft' },
   { to: '/speed', label: 'Safe Speed', activeClass: 'border-blueGeom text-blueGeom-ink bg-blueGeom-soft' },
   { to: '/plan', label: 'What-if & Budget', activeClass: 'border-violetSim text-violetSim-ink bg-violetSim-soft' },
+  { to: '/simulation', label: 'Simulation', activeClass: 'border-blueGeom text-blueGeom-ink bg-blueGeom-soft' },
 ];
 
 export function Navbar() {

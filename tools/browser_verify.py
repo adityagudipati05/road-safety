@@ -138,6 +138,10 @@ def run_browser_checks(base_url: str = "http://127.0.0.1:5173") -> None:
             top_fix = rows.first.locator("td").first.inner_text().splitlines()[0].strip() if row_count > 0 else "None"
             if idx == 1:
                 page.screenshot(path=str(SHOT_DIR / "04_fixes_ranked.png"), full_page=True)
+                page.click("a[href='/simulation']")
+                page.wait_for_selector("text=Case Drive Simulation", timeout=10000)
+                assert page.locator("canvas").count() == 1, "Simulation canvas missing"
+                page.screenshot(path=str(SHOT_DIR / "08_simulation.png"), full_page=True)
 
             # Check #8: /plan What-If prefilled and lowers risk
             if idx == 8:
