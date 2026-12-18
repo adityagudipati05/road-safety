@@ -20,22 +20,8 @@ import { useChat } from '../hooks/useChat.js';
 import { RiskGauge } from '../components/RiskGauge.jsx';
 import { TagChip } from '../components/TagChip.jsx';
 import { formatINR } from '../utils/format.js';
+import { EXAMPLE_PROMPTS } from '../data/examplePrompts.js';
 import { api } from '../api/client.js';
-
-const EXAMPLE_PROMPTS = [
-  {
-    label: 'NH sharp bend near Nalgonda (counts)',
-    text: 'NH stretch near Nalgonda, about 4 km, plain terrain, two-lane 7 m, sharp bend with radius around 150 m, no street lights, village crossing with a school, limit is 80, lots of trucks, heavy rain area, last year 3 crashes, 1 fatal, mostly at night.',
-  },
-  {
-    label: 'Hilly single-lane cold start (struct)',
-    text: 'Hilly state highway, single lane, no lights, 60 km/h, lots of tractors, steep downhill bend, no crash history.',
-  },
-  {
-    label: 'Full breakdown + potholes',
-    text: 'DR stretch 5 km, intermediate 5.5 m, fair bitumen, many potholes and edge drop, village crossing, 50 km/h, 4 crashes last year (2 fatal, 3 at night, 2 in rain, 2 two-wheeler).',
-  },
-];
 
 export function AssessTab() {
   const {
@@ -242,14 +228,14 @@ export function AssessTab() {
             <>
               {/* Example sentences (fill input only; NEVER auto-produce results) */}
               <div className="mb-3">
-                <div className="mb-1 text-[11px] font-medium text-textMuted">Fill input with an example sentence (you choose what to send):</div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="mb-1 text-[11px] font-medium text-textMuted">Fill input with an example road (click fills box, never auto-sends):</div>
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {EXAMPLE_PROMPTS.map((ex) => (
                     <button
                       key={ex.label}
                       type="button"
                       onClick={() => setDraftPrompt(ex.text)}
-                      className="rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1 text-[11px] text-textSecondary hover:border-gold-line hover:text-gold-ink"
+                      className="rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1 text-left text-[11px] text-textSecondary hover:border-gold-line hover:text-gold-ink"
                     >
                       {ex.label}
                     </button>
