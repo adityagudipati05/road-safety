@@ -6,7 +6,7 @@ import { useCaseContext } from '../context/CaseContext.jsx';
 import { NeedMissingNotice } from '../components/NeedMissingNotice.jsx';
 import { formatINR } from '../utils/format.js';
 
-export function PlanTab() {
+export function PlanTab({ embedded = false }) {
   const { sessionId, activeCaseId, activeCase, activeResult, whatifEdits, mode, readiness } = useCaseContext();
   const [edits, setEdits] = useState(null);
   const [wiResult, setWiResult] = useState(null);
@@ -82,7 +82,13 @@ export function PlanTab() {
   }, [sessionId, scored, budgetInput, mode]);
 
   if (!activeCaseId || !scored) {
-    return <NeedMissingNotice missing={readiness?.whatif?.missing_hard || ['road details']} />;
+    return (
+      <NeedMissingNotice
+        missing={readiness?.whatif?.missing_hard || ['road details']}
+        inline={embedded}
+        title={embedded ? 'What-If Simulator & Budget Work Order' : null}
+      />
+    );
   }
 
   const beforeProb = wiResult ? Number(wiResult.before.risk_prob || 0) * 100 : null;
@@ -95,12 +101,15 @@ export function PlanTab() {
     : [];
 
   return (
-    <div className="space-y-6">
-      {/* TOP: WHAT-IF */}
-      <section aria-label="What-if simulator" className="space-y-3 rounded-2xl border border-borderTone bg-panel p-4">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
+      {/* LEFT / TOP: WHAT-IF SIMULATOR */}
+      <section
+        aria-label="What-if simulator"
+        className="space-y-3 rounded-2xl border border-borderTone bg-panel p-4 xl:col-span-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-lg font-bold text-textPrimary">What-If Simulator — {twin?.display_name}</h1>
+            <h2 className="text-base font-bold text-textPrimary">4A. What-If Simulator — {twin?.display_name}</h2>
             <p className="text-xs text-textSecondary">Toggle treatments or lower speed limit to estimate FS crash reduction.</p>
           </div>
           {wiResult && (
@@ -111,7 +120,7 @@ export function PlanTab() {
         </div>
 
         {edits && (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="space-y-4">
             <div className="space-y-3 text-xs">
               <div>
                 <div className="flex justify-between">
@@ -130,7 +139,7 @@ export function PlanTab() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
                   ['street_lit', 'Street Lights'],
                   ['has_chevrons', 'Chevrons'],
@@ -157,23 +166,23 @@ export function PlanTab() {
             </div>
 
             {wiResult && (
-              <div className="space-y-3 lg:col-span-2">
-                <div className="grid grid-cols-3 gap-3 text-xs">
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2.5 text-xs">
                   <div className="rounded-lg border border-borderTone bg-panelInset p-3">
                     <div className="text-textSecondary">Current FS Risk</div>
-                    <div data-testid="whatif-before-pct" className="text-2xl font-bold text-textPrimary">
+                    <div data-testid="whatif-before-pct" className="text-xl font-bold text-textPrimary sm:text-2xl">
                       {beforeProb.toFixed(1)}%
                     </div>
                   </div>
                   <div className="rounded-lg border border-violetSim-line bg-violetSim-soft p-3">
-                    <div className="text-textSecondary">After Edits (FS Risk)</div>
-                    <div data-testid="whatif-after-pct" className="text-2xl font-bold text-violetSim-ink">
+                    <div className="text-textSecondary">After Edits</div>
+                    <div data-testid="whatif-after-pct" className="text-xl font-bold text-violetSim-ink sm:text-2xl">
                       {afterProb.toFixed(1)}%
                     </div>
                   </div>
                   <div className="rounded-lg border border-borderTone bg-panelInset p-3">
                     <div className="text-textSecondary">FS Risk Change</div>
-                    <div data-testid="whatif-delta-pct" className="text-2xl font-bold text-violetSim-ink">
+                    <div data-testid="whatif-delta-pct" className="text-xl font-bold text-violetSim-ink sm:text-2xl">
                       {(afterProb - beforeProb).toFixed(1)}% pts
                     </div>
                   </div>
@@ -198,11 +207,14 @@ export function PlanTab() {
         )}
       </section>
 
-      {/* BOTTOM: BUDGET WORK ORDER */}
-      <section aria-label="Budget work order" className="space-y-3 rounded-2xl border border-borderTone bg-panel p-4">
+      {/* RIGHT / BOTTOM: BUDGET WORK ORDER */}
+      <section
+        aria-label="Budget work order"
+        className="space-y-3 rounded-2xl border border-borderTone bg-panel p-4 xl:col-span-6"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-textPrimary">Budget Work Order</h2>
+            <h2 className="text-base font-bold text-textPrimary">4B. Budget Work Order</h2>
             <p className="text-xs text-textSecondary">Enter budget in ₹ to select the package maximizing FS crashes avoided.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -214,7 +226,7 @@ export function PlanTab() {
               step={50000}
               value={budgetInput}
               onChange={(e) => setBudgetInput(Number(e.target.value))}
-              className="w-36 rounded-lg border border-violetSim-line bg-panelInset px-2.5 py-1.5 font-semibold text-textPrimary"
+              className="w-32 rounded-lg border border-violetSim-line bg-panelInset px-2.5 py-1.5 font-semibold text-textPrimary"
             />
             {[200000, 500000, 1000000].map((preset) => (
               <button
@@ -237,24 +249,24 @@ export function PlanTab() {
           <div className="text-xs text-textSecondary">Optimizing work order...</div>
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3">
               <div className="rounded-lg border border-borderTone bg-panelInset p-3">
                 <div className="text-textSecondary">Allocated Cost</div>
-                <div data-testid="budget-total-cost" className="text-2xl font-bold text-violetSim-ink">
+                <div data-testid="budget-total-cost" className="text-xl font-bold text-violetSim-ink sm:text-2xl">
                   {formatINR(budgetData.total_cost_inr)}
                 </div>
                 <div className="text-textMuted">Remaining: {formatINR(budgetData.remaining_budget_inr)}</div>
               </div>
               <div className="rounded-lg border border-borderTone bg-panelInset p-3">
-                <div className="text-textSecondary">Estimated FS Avoided / yr</div>
-                <div className="text-2xl font-bold text-textPrimary">
+                <div className="text-textSecondary">FS Avoided / yr</div>
+                <div className="text-xl font-bold text-textPrimary sm:text-2xl">
                   -{budgetData.estimated_crashes_avoided_yr} FS/yr
                 </div>
                 <div className="text-textMuted">Assumed config/fixes.yaml effects</div>
               </div>
               <div className="rounded-lg border border-borderTone bg-panelInset p-3">
                 <div className="text-textSecondary">Stretches Selected</div>
-                <div className="text-2xl font-bold text-textPrimary">{budgetData.stretches_treated}</div>
+                <div className="text-xl font-bold text-textPrimary sm:text-2xl">{budgetData.stretches_treated}</div>
               </div>
             </div>
 

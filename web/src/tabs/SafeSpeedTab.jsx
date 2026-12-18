@@ -4,7 +4,7 @@ import { useCaseContext } from '../context/CaseContext.jsx';
 import { NeedMissingNotice } from '../components/NeedMissingNotice.jsx';
 import { TagChip } from '../components/TagChip.jsx';
 
-export function SafeSpeedTab() {
+export function SafeSpeedTab({ embedded = false }) {
   const { activeCaseId, activeCase, readiness, mode, setMode } = useCaseContext();
   const [vehicle, setVehicle] = useState('car');
   const [night, setNight] = useState(false);
@@ -55,23 +55,35 @@ export function SafeSpeedTab() {
   }, [activeCaseId, activeCase, gateStatus, mode, vehicle, night]);
 
   if (!activeCaseId || gateStatus === 'locked') {
-    return <NeedMissingNotice missing={missingFields} />;
+    return (
+      <NeedMissingNotice
+        missing={missingFields}
+        inline={embedded}
+        title={embedded ? 'Safe Speed & Deceleration Ladder' : null}
+      />
+    );
   }
   if (!data) {
-    return <div className="p-4 text-xs text-textSecondary">Loading safe speed &amp; deceleration ladder...</div>;
+    return <div className="rounded-xl border border-borderTone bg-panel p-4 text-xs text-textSecondary">Loading safe speed &amp; deceleration ladder...</div>;
   }
   if (data.status === 'locked' || !data.safe_speed) {
-    return <NeedMissingNotice missing={data.missing_hard || missingFields} />;
+    return (
+      <NeedMissingNotice
+        missing={data.missing_hard || missingFields}
+        inline={embedded}
+        title={embedded ? 'Safe Speed & Deceleration Ladder' : null}
+      />
+    );
   }
 
   const ss = data.safe_speed;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 rounded-2xl border border-borderTone bg-panel p-4">
       {/* Section 1: Header + 3 switches */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-textPrimary">Safe Speed &amp; Deceleration Ladder</h1>
+          <h2 className="text-base font-bold text-textPrimary">3. Safe Speed &amp; Deceleration Ladder</h2>
           <p className="text-xs text-textSecondary">
             Deceleration a = {data.comfortable_decel_mps2} m/s² ({mode}) · Reaction time t_r = {data.reaction_time_s} s
           </p>
@@ -79,7 +91,7 @@ export function SafeSpeedTab() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {/* Switch 1: Dry / Monsoon */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panel p-1" role="group" aria-label="Weather condition">
+          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Weather condition">
             {['dry', 'monsoon'].map((m) => (
               <button
                 key={m}
@@ -96,7 +108,7 @@ export function SafeSpeedTab() {
           </div>
 
           {/* Switch 2: Car / Truck / Two-wheeler */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panel p-1" role="group" aria-label="Vehicle type">
+          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Vehicle type">
             {['car', 'truck', 'two_wheeler'].map((v) => (
               <button
                 key={v}
@@ -113,7 +125,7 @@ export function SafeSpeedTab() {
           </div>
 
           {/* Switch 3: Day / Night */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panel p-1" role="group" aria-label="Lighting condition">
+          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Lighting condition">
             <button
               type="button"
               onClick={() => setNight(false)}
@@ -136,7 +148,7 @@ export function SafeSpeedTab() {
 
       {/* Section 2: Safe speeds */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-borderTone bg-panel p-4">
+        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
           <div className="flex items-center justify-between text-xs text-textSecondary">
             <span>Curve Safe Speed</span>
             <TagChip tag="Calculated" />
@@ -150,7 +162,7 @@ export function SafeSpeedTab() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-borderTone bg-panel p-4">
+        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
           <div className="flex items-center justify-between text-xs text-textSecondary">
             <span>Straight / Section Safe Speed</span>
             <TagChip tag="Calculated" />
@@ -163,7 +175,7 @@ export function SafeSpeedTab() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-borderTone bg-panel p-4">
+        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
           <div className="flex items-center justify-between text-xs text-textSecondary">
             <span>Required Deceleration Zone</span>
             <TagChip tag="Calculated" />
@@ -178,9 +190,9 @@ export function SafeSpeedTab() {
       </div>
 
       {/* Section 3: Deceleration Ladder */}
-      <div className="space-y-3 rounded-xl border border-borderTone bg-panel p-4">
+      <div className="space-y-3 rounded-xl border border-borderTone bg-panelInset p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-textPrimary">Speed-Step Deceleration Ladder</h2>
+          <h3 className="text-sm font-semibold text-textPrimary">Speed-Step Deceleration Ladder</h3>
           <TagChip tag="Suggested" />
         </div>
 

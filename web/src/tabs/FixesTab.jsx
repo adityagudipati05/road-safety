@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { AlertTriangle, FileText, Layers } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { BeforeAfterRoad } from '../components/BeforeAfterRoad.jsx';
 import { NeedMissingNotice } from '../components/NeedMissingNotice.jsx';
+import { TagChip } from '../components/TagChip.jsx';
 import { formatINR } from '../utils/format.js';
 
-export function FixesTab() {
+export function FixesTab({ embedded = false }) {
   const { activeCaseId, activeCase, readiness } = useCaseContext();
   const [twin, setTwin] = useState(null);
   const [error, setError] = useState('');
@@ -43,28 +44,33 @@ export function FixesTab() {
   }, [twin]);
 
   if (!activeCaseId || gateStatus === 'locked') {
-    return <NeedMissingNotice missing={missingFields} />;
+    return (
+      <NeedMissingNotice
+        missing={missingFields}
+        inline={embedded}
+        title={embedded ? 'Recommended Fixes & Road View' : null}
+      />
+    );
   }
   if (error) {
     return <div className="rounded-xl border border-redDanger-line bg-redDanger-soft p-4 text-xs text-redDanger-ink">{error}</div>;
   }
   if (!twin) {
-    return <div className="p-4 text-xs text-textSecondary">Loading recommended fixes...</div>;
+    return <div className="rounded-xl border border-borderTone bg-panel p-4 text-xs text-textSecondary">Loading recommended fixes...</div>;
   }
 
   const topFixIds = rankedFixes.slice(0, 4).map((f) => f.id);
   const studSummary = twin.stud_plan;
-  const defectCount = (twin.defects?.flags || []).length;
+  const defectFlags = twin.defects?.flags || [];
+  const topSurface = twin.surface?.shortlist?.[0] || null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 rounded-2xl border border-borderTone bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-textPrimary">Recommended Fixes — {twin.display_name}</h1>
+          <h2 className="text-base font-bold text-textPrimary">2. Recommended Fixes &amp; Road View — {twin.display_name}</h2>
           <p className="text-xs text-textSecondary">
             Ranked by fatal + serious (FS) crashes avoided per ₹ lakh (night visibility, signage, speed calming, and surface/pothole repairs).
-            {studSummary?.stud_count ? ` · Stud spacing: ${studSummary.stud_count} studs @ ${studSummary.spacing_m} m` : ''}
-            {defectCount > 0 ? ` · Surface defect flags: ${defectCount}` : ''}
           </p>
         </div>
         <a
@@ -77,14 +83,64 @@ export function FixesTab() {
         </a>
       </div>
 
-      {/* Single Visual */}
+      {/* Before vs After Road View */}
       <BeforeAfterRoad twin={twin} activeFixIds={topFixIds} />
 
+      {/* Engineering & Surface Advisories Strip */}
+      {(studSummary?.stud_count || topSurface || defectFlags.length > 0) && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {studSummary?.stud_count ? (
+            <div className="rounded-xl border border-borderTone bg-panelInset p-3 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-amberAccent-ink">IRC:35 Stud Plan</span>
+                <TagChip tag="Calculated" />
+              </div>
+              <div className="mt-1 font-bold text-textPrimary">
+                {studSummary.stud_count} studs @ {studSummary.spacing_m} m
+              </div>
+              {studSummary.solar_total_cost_inr != null && (
+                <div className="text-[11px] text-textSecondary">
+                  Solar est.: {formatINR(studSummary.solar_total_cost_inr)}
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {topSurface ? (
+            <div className="rounded-xl border border-borderTone bg-panelInset p-3 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="inline-flex items-center gap-1 font-semibold text-magentaSurface-ink">
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" /> Surface Recommendation
+                </span>
+                <TagChip tag="Suggested" />
+              </div>
+              <div className="mt-1 font-bold text-textPrimary">{topSurface.name}</div>
+              <div className="text-[11px] text-textSecondary">
+                {topSurface.irc_reference} · {topSurface.relative_capex} capex
+              </div>
+            </div>
+          ) : null}
+
+          {defectFlags.length > 0 ? (
+            <div className="rounded-xl border border-magentaSurface-line bg-magentaSurface-soft p-3 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="inline-flex items-center gap-1 font-semibold text-magentaSurface-ink">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Defect Advisories ({defectFlags.length})
+                </span>
+                <TagChip tag="Suggested" />
+              </div>
+              <div className="mt-1 font-semibold text-textPrimary">{defectFlags[0].title}</div>
+              <div className="text-[11px] text-textSecondary">{defectFlags[0].rule}</div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
       {/* Ranked Fix List */}
-      <section className="rounded-2xl border border-borderTone bg-panel p-4">
-        <h2 className="mb-3 text-sm font-semibold text-textPrimary">
+      <section className="rounded-xl border border-borderTone bg-panelInset p-4">
+        <h3 className="mb-3 text-sm font-semibold text-textPrimary">
           Ranked Engineering &amp; Surface Fixes ({rankedFixes.length})
-        </h2>
+        </h3>
         {rankedFixes.length === 0 ? (
           <p className="text-xs text-textSecondary">
             No additional untreated fixes apply based on the currently stated treatments and road features.
