@@ -7,6 +7,10 @@ export function ControlBar({
   sim,
   scenarioParams,
   onChangeScenario,
+  viewMode = 'current',
+  onChangeViewMode,
+  cameraLock = 'synced',
+  onChangeCameraLock,
   proposedFixes = [],
   onToggleFix,
   layers,
@@ -23,7 +27,13 @@ export function ControlBar({
   const windows = spec?.road_users?.village_windows || [];
 
   const applyPreset = (patch) => {
-    onChangeScenario({ ...scenarioParams, ...patch });
+    const { view, ...rest } = patch;
+    if (view && onChangeViewMode) {
+      onChangeViewMode(view);
+    }
+    if (Object.keys(rest).length > 0 || !view) {
+      onChangeScenario({ ...scenarioParams, ...rest });
+    }
   };
 
   return (
@@ -50,7 +60,7 @@ export function ControlBar({
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
 
-          <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
             {[0.5, 1, 2, 4, 8].map((sp) => (
               <button
                 key={sp}
@@ -64,7 +74,7 @@ export function ControlBar({
             ))}
           </div>
 
-          <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
             <Camera className="ml-1 h-3.5 w-3.5 text-blueGeom-ink" aria-hidden="true" />
             {['follow', 'chase', 'overview'].map((cam) => (
               <button
@@ -208,16 +218,48 @@ export function ControlBar({
           <option value="overspeed">Driver: Overspeed +20%</option>
         </select>
 
-        <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
-          {['current', 'proposed', 'split'].map((vm) => (
+        <div
+          data-testid="sim-F24-compare"
+          title="Compare the current road (Before) side by side with selected fixes (After)"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5"
+        >
+          <span className="pl-1.5 pr-1 text-[11px] font-semibold text-textSecondary">Compare</span>
+          {[
+            ['current', 'Before'],
+            ['proposed', 'After'],
+            ['split', 'Before + After'],
+          ].map(([vm, lbl]) => (
             <button
               key={vm}
               type="button"
-              onClick={() => onChangeScenario({ ...scenarioParams, view: vm })}
-              aria-pressed={scenarioParams.view === vm}
-              className={`rounded px-2 py-0.5 capitalize ${scenarioParams.view === vm ? 'bg-violetSim font-semibold text-bg' : 'text-textSecondary'}`}
+              onClick={() => onChangeViewMode?.(vm)}
+              aria-pressed={viewMode === vm}
+              className={`rounded px-2 py-0.5 ${viewMode === vm ? 'bg-violetSim font-semibold text-bg' : 'text-textSecondary'}`}
             >
-              {vm === 'split' ? 'Side-by-side' : vm}
+              {lbl}
+            </button>
+          ))}
+        </div>
+
+        <div
+          data-testid="sim-camera-lock"
+          title="Synced keeps both panes showing the exact same road hazard; Leader tracks whichever car is ahead; Independent follows each car separately"
+          className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5"
+        >
+          <span className="pl-1.5 pr-1 text-[11px] font-semibold text-textSecondary">Camera lock</span>
+          {[
+            ['synced', 'Synced'],
+            ['leader', 'Leader'],
+            ['independent', 'Independent'],
+          ].map(([lk, lbl]) => (
+            <button
+              key={lk}
+              type="button"
+              onClick={() => onChangeCameraLock?.(lk)}
+              aria-pressed={cameraLock === lk}
+              className={`rounded px-2 py-0.5 ${cameraLock === lk ? 'bg-tealSafe font-semibold text-bg' : 'text-textSecondary'}`}
+            >
+              {lbl}
             </button>
           ))}
         </div>

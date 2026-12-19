@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { resolveFixFlags, visibleRangeFromSpec } from './useSimulation.js';
+import { computeCameraWindow, resolveFixFlags, visibleRangeFromSpec } from './useSimulation.js';
 
 function readPalette() {
   const cs = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
@@ -28,7 +28,26 @@ function readPalette() {
   };
 }
 
-function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, layers, isProposed, proposedFixes = [], prefersReduced }) {
+function drawWorldStrip(
+  ctx,
+  w,
+  h,
+  pal,
+  spec,
+  telemetry,
+  {
+    cameraMode,
+    zoom,
+    layers,
+    isProposed,
+    proposedFixes = [],
+    prefersReduced,
+    cameraLock = 'synced',
+    curTelemetry = null,
+    propTelemetry = null,
+    showGhost = false,
+  }
+) {
   const sM = telemetry.sM || 0;
   const worldLen = Number(spec.world?.length_m || 1500);
   const scenario = spec.scenario || {};
@@ -42,14 +61,16 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Camera framing: Follow keeps car near x=28% and road spanning >=40% of viewport height so all hazards are legible
-  let winStart = 0;
-  let winEnd = worldLen;
-  if (cameraMode !== 'overview') {
-    const span = Math.max(90, Math.min(worldLen, 210 / Math.max(0.5, zoom)));
-    winStart = Math.max(0, Math.min(worldLen - span, sM - span * 0.25));
-    winEnd = Math.min(worldLen, winStart + span);
-  }
+  // Camera framing: Synced / Leader / Independent via shared pure window helper
+  const { winStart, winEnd } = computeCameraWindow({
+    worldLen,
+    cameraMode,
+    zoom,
+    curSM: curTelemetry?.sM ?? sM,
+    propSM: propTelemetry?.sM ?? sM,
+    cameraLock,
+    isProposedPane: isProposed,
+  });
   const toX = (m) => ((m - winStart) / Math.max(1, winEnd - winStart)) * w;
   const midY = h * (cameraMode === 'chase' ? 0.56 : 0.50);
   const roadPxH = Math.max(150, Math.round(h * 0.38));
@@ -306,10 +327,35 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
     }
   }
 
-  // Layer 9: Visibility cone, high-beam glare, fog/rain overlay
+  // Layer 9 & 10: Visibility cone, Ghost comparison marker & Ego vehicle
+  const veh = scenario.vehicle || 'car';
+  const vehLen = veh === 'truck' ? 32 : veh === 'tractor' ? 24 : veh === 'two_wheeler' ? 16 : 24;
+  const vehWid = veh === 'two_wheeler' ? 9 : 14;
+
+  // Faint ghost marker of the comparison run's car when in window
+  if (showGhost) {
+    const otherTel = isProposed ? curTelemetry : propTelemetry;
+    if (otherTel && otherTel.sM >= winStart - 5 && otherTel.sM <= winEnd + 5) {
+      const gx = toX(otherTel.sM);
+      const gy = midY + roadPxH * 0.18 + (otherTel.swerveOffsetM || 0) * 14;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = isProposed ? pal.red : pal.teal;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(gx - vehLen / 2, gy - vehWid / 2, vehLen, vehWid);
+      ctx.setLineDash([]);
+      ctx.fillStyle = isProposed ? pal.red : pal.teal;
+      ctx.font = '600 9px sans-serif';
+      ctx.fillText(isProposed ? 'Before' : 'After', gx - 14, gy + vehWid + 9);
+      ctx.restore();
+    }
+  }
+
+  const carInView = sM >= winStart - 10 && sM <= winEnd + 10;
   const carX = toX(sM);
   const carY = midY + roadPxH * 0.18 + (telemetry.swerveOffsetM || 0) * 14;
-  if (layers.visibility && isNight) {
+  if (layers.visibility && isNight && carInView) {
     const coneW = Math.max(60, toX(Math.min(worldLen, sM + visM)) - carX);
     ctx.fillStyle = pal.amberSoft;
     ctx.beginPath();
@@ -326,19 +372,17 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
     ctx.globalAlpha = 1;
   }
 
-  // Layer 10: Ego vehicle
-  const veh = scenario.vehicle || 'car';
-  const vehLen = veh === 'truck' ? 32 : veh === 'tractor' ? 24 : veh === 'two_wheeler' ? 16 : 24;
-  const vehWid = veh === 'two_wheeler' ? 9 : 14;
-  ctx.fillStyle = telemetry.overSafe ? pal.red : pal.gold;
-  ctx.fillRect(carX - vehLen / 2, carY - vehWid / 2, vehLen, vehWid);
-  if (telemetry.aLong < -0.5) {
-    ctx.fillStyle = pal.red;
-    ctx.fillRect(carX - vehLen / 2 - 4, carY - vehWid / 2, 4, vehWid);
+  if (carInView) {
+    ctx.fillStyle = telemetry.overSafe ? pal.red : isProposed ? pal.teal : pal.gold;
+    ctx.fillRect(carX - vehLen / 2, carY - vehWid / 2, vehLen, vehWid);
+    if (telemetry.aLong < -0.5) {
+      ctx.fillStyle = pal.red;
+      ctx.fillRect(carX - vehLen / 2 - 4, carY - vehWid / 2, 4, vehWid);
+    }
+    ctx.fillStyle = pal.text;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(`${telemetry.vKmh || 0} km/h`, carX - 18, carY - 14);
   }
-  ctx.fillStyle = pal.text;
-  ctx.font = 'bold 11px sans-serif';
-  ctx.fillText(`${telemetry.vKmh || 0} km/h`, carX - 18, carY - 14);
 
   // Layer 11: SHAP reason & violation flag annotations
   if (layers.annotations) {
@@ -355,21 +399,37 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
   }
 }
 
-export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], layers, children }) {
+function offScreenBadge(carTel, otherTel, winStart, winEnd, labelPrefix) {
+  if (!carTel || !otherTel) return null;
+  const s = Number(carTel.sM || 0);
+  if (s >= winStart && s <= winEnd) return null;
+  const ahead = s > winEnd;
+  const gapM = Math.max(1, Math.round(Math.abs(s - Number(otherTel.sM || 0))));
+  const spdMs = Math.max(4, Number(carTel.vKmh || 30) / 3.6);
+  const gapS = (gapM / spdMs).toFixed(1);
+  return {
+    ahead,
+    text: `${ahead ? '' : '← '}${labelPrefix} ${gapM} m ${ahead ? 'ahead' : 'behind'} (${gapS} s)${ahead ? ' →' : ''}`,
+  };
+}
+
+export function Scene({ spec, sim, viewMode = 'current', cameraLock = 'synced', proposedFixes = [], layers, children }) {
   const curCanvasRef = useRef(null);
   const propCanvasRef = useRef(null);
-  const latestRef = useRef({ spec, sim, viewMode, proposedFixes, layers });
-  latestRef.current = { spec, sim, viewMode, proposedFixes, layers };
+  const latestRef = useRef({ spec, sim, viewMode, cameraLock, proposedFixes, layers });
+  latestRef.current = { spec, sim, viewMode, cameraLock, proposedFixes, layers };
 
   useEffect(() => {
     let raf = 0;
     const render = () => {
-      const { spec: sp, sim: sm, viewMode: vm, proposedFixes: pf, layers: ly } = latestRef.current;
+      const { spec: sp, sim: sm, viewMode: vm, cameraLock: lock, proposedFixes: pf, layers: ly } = latestRef.current;
       const pal = readPalette();
+      const curTel = sm.splitTelemetry?.current || sm.telemetry;
+      const propTel = sm.splitTelemetry?.proposed || sm.telemetry;
       const paint = (cv, isProp, tel) => {
         if (!cv || !sp) return;
         const w = cv.clientWidth || 800;
-        const h = cv.clientHeight || 480;
+        const h = cv.clientHeight || 240;
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
           cv.width = Math.round(w * dpr);
@@ -384,11 +444,15 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
           isProposed: isProp,
           proposedFixes: pf,
           prefersReduced: sm.prefersReduced,
+          cameraLock: vm === 'split' ? lock : 'independent',
+          curTelemetry: curTel,
+          propTelemetry: propTel,
+          showGhost: vm === 'split',
         });
       };
       if (vm === 'split') {
-        paint(curCanvasRef.current, false, sm.splitTelemetry?.current || sm.telemetry);
-        paint(propCanvasRef.current, true, sm.splitTelemetry?.proposed || sm.telemetry);
+        paint(curCanvasRef.current, false, curTel);
+        paint(propCanvasRef.current, true, propTel);
       } else {
         paint(curCanvasRef.current, vm === 'proposed', sm.telemetry);
       }
@@ -398,14 +462,35 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const curTel = sim.splitTelemetry?.current || sim.telemetry;
+  const propTel = sim.splitTelemetry?.proposed || sim.telemetry;
+  const worldLen = Number(spec?.world?.length_m || 1500);
+  const sharedWin =
+    viewMode === 'split'
+      ? computeCameraWindow({
+          worldLen,
+          cameraMode: sim.cameraMode,
+          zoom: sim.zoom,
+          curSM: curTel?.sM ?? 0,
+          propSM: propTel?.sM ?? 0,
+          cameraLock,
+          isProposedPane: false,
+        })
+      : null;
+  const curEdge = sharedWin ? offScreenBadge(curTel, propTel, sharedWin.winStart, sharedWin.winEnd, 'Before car') : null;
+  const propEdge = sharedWin ? offScreenBadge(propTel, curTel, sharedWin.winStart, sharedWin.winEnd, 'After car') : null;
+
   return (
     <div
       data-testid="sim-F01-curve"
-      className="relative w-full overflow-hidden rounded-2xl border border-borderTone bg-panel"
-      style={{ height: 'clamp(480px, 56vh, 540px)', minHeight: '480px' }}
+      className="relative w-full overflow-hidden rounded-2xl border border-borderTone bg-panel min-h-[480px] md:h-[clamp(480px,56vh,540px)]"
     >
-      <div className={`grid h-full w-full ${viewMode === 'split' ? 'grid-cols-2 divide-x divide-gold' : 'grid-cols-1'}`}>
-        <div className="relative h-full w-full">
+      <div
+        className={`grid h-full w-full ${
+          viewMode === 'split' ? 'grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gold' : 'grid-cols-1'
+        }`}
+      >
+        <div className={`relative w-full ${viewMode === 'split' ? 'min-h-[240px] h-full' : 'min-h-[480px] h-full'}`}>
           <canvas
             ref={curCanvasRef}
             onWheel={(e) => {
@@ -413,21 +498,49 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
               sim.setZoom((z) => Math.max(0.5, Math.min(4, Number((z + (e.deltaY < 0 ? 0.2 : -0.2)).toFixed(2)))));
             }}
             role="img"
-            aria-label="Live driving simulation road scene"
+            aria-label={viewMode === 'proposed' ? 'Proposed fixes road scene' : 'Live driving simulation road scene'}
             className="block h-full w-full"
           />
           {viewMode === 'split' && (
-            <span className="absolute left-3 top-3 rounded-md border border-borderStrong bg-panel/90 px-2 py-0.5 text-xs font-semibold text-textPrimary">
-              Current Road
+            <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
+              <span className="rounded-md border border-redDanger-line bg-redDanger-soft px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-redDanger-ink">
+                BEFORE
+              </span>
+              <span className="rounded-md border border-borderStrong bg-panel/90 px-2 py-0.5 text-xs font-semibold text-textPrimary">
+                Current Road
+              </span>
+            </div>
+          )}
+          {viewMode === 'split' && curEdge && (
+            <span
+              className={`pointer-events-none absolute bottom-3 ${
+                curEdge.ahead ? 'right-3' : 'left-3'
+              } rounded-full border border-redDanger-line bg-panel/95 px-2.5 py-1 text-[11px] font-semibold text-redDanger-ink`}
+            >
+              {curEdge.text}
             </span>
           )}
         </div>
         {viewMode === 'split' && (
-          <div className="relative h-full w-full">
+          <div className="relative min-h-[240px] h-full w-full">
             <canvas ref={propCanvasRef} role="img" aria-label="Proposed fixes road scene" className="block h-full w-full" />
-            <span className="absolute left-3 top-3 rounded-md border border-gold bg-panel/90 px-2 py-0.5 text-xs font-semibold text-gold-ink">
-              Proposed Fixes
-            </span>
+            <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
+              <span className="rounded-md border border-tealSafe-line bg-tealSafe-soft px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-tealSafe-ink">
+                AFTER
+              </span>
+              <span className="rounded-md border border-gold bg-panel/90 px-2 py-0.5 text-xs font-semibold text-gold-ink">
+                Proposed Fixes
+              </span>
+            </div>
+            {propEdge && (
+              <span
+                className={`pointer-events-none absolute bottom-3 ${
+                  propEdge.ahead ? 'right-3' : 'left-3'
+                } rounded-full border border-tealSafe-line bg-panel/95 px-2.5 py-1 text-[11px] font-semibold text-tealSafe-ink`}
+              >
+                {propEdge.text}
+              </span>
+            )}
           </div>
         )}
       </div>

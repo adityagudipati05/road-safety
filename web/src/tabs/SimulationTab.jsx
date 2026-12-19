@@ -29,11 +29,13 @@ export function SimulationTab() {
     weather: searchParams.get('weather') || '',
     season: searchParams.get('season') || '',
     driver: searchParams.get('driver') || '',
-    view: searchParams.get('view') || 'current',
   });
+  const [viewMode, setViewMode] = useState(() => searchParams.get('view') || 'current');
+  const [cameraLock, setCameraLock] = useState('synced');
   const [proposedFixes, setProposedFixes] = useState([]);
   const [overrideLimit, setOverrideLimit] = useState(null);
   const initCaseRef = useRef(null);
+  const userPickedViewRef = useRef(Boolean(searchParams.get('view')));
 
   const queryCase = searchParams.get('case');
   useEffect(() => {
@@ -54,16 +56,21 @@ export function SimulationTab() {
     const recIds = (activeResult?.twin?.fixes?.recommended_fixes || []).map((f) => f.id);
     const wiIds = fixesFromWhatIf(activeCase?.whatif_edits);
     if (initCaseRef.current !== activeCaseId) {
+      userPickedViewRef.current = Boolean(searchParams.get('view'));
       if (wiIds.length > 0) {
         initCaseRef.current = activeCaseId;
         setProposedFixes(wiIds);
+        if (!userPickedViewRef.current) setViewMode('split');
       } else if (recIds.length > 0) {
         initCaseRef.current = activeCaseId;
         setProposedFixes(recIds);
+        if (!userPickedViewRef.current) setViewMode('split');
+      } else if (!userPickedViewRef.current) {
+        setViewMode('current');
       }
       setOverrideLimit(activeCase?.whatif_edits?.posted_speed_limit_kmh ?? null);
     }
-  }, [activeCaseId, gateStatus, activeResult?.twin?.fixes?.recommended_fixes, activeCase?.whatif_edits]);
+  }, [activeCaseId, gateStatus, activeResult?.twin?.fixes?.recommended_fixes, activeCase?.whatif_edits, searchParams]);
 
   useEffect(() => {
     if (!activeCaseId || gateStatus === 'locked') {
@@ -84,6 +91,7 @@ export function SimulationTab() {
           if (initCaseRef.current !== activeCaseId && (res.furniture?.proposed || []).length > 0) {
             initCaseRef.current = activeCaseId;
             setProposedFixes(res.furniture.proposed.map((f) => f.id));
+            if (!userPickedViewRef.current) setViewMode('split');
           }
           setSpec(res);
           setError('');
@@ -94,7 +102,7 @@ export function SimulationTab() {
       alive = false;
       clearTimeout(t);
     };
-  }, [activeCaseId, activeCase, gateStatus, scenarioParams, proposedFixes, overrideLimit]);
+  }, [activeCaseId, gateStatus, scenarioParams, proposedFixes, overrideLimit]);
 
   if (!activeCaseId || gateStatus === 'locked') {
     return <NeedMissingNotice missing={missingFields} />;
@@ -108,6 +116,11 @@ export function SimulationTab() {
 
   const handleToggleFix = (fixId) => {
     setProposedFixes((prev) => (prev.includes(fixId) ? prev.filter((x) => x !== fixId) : [...prev, fixId]));
+  };
+
+  const handleChangeViewMode = (nextView) => {
+    userPickedViewRef.current = true;
+    setViewMode(nextView);
   };
 
   return (
@@ -125,6 +138,10 @@ export function SimulationTab() {
         spec={spec}
         scenarioParams={scenarioParams}
         onChangeScenario={setScenarioParams}
+        viewMode={viewMode}
+        onChangeViewMode={handleChangeViewMode}
+        cameraLock={cameraLock}
+        onChangeCameraLock={setCameraLock}
         proposedFixes={proposedFixes}
         onToggleFix={handleToggleFix}
         overrideLimit={overrideLimit}

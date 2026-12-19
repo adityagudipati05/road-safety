@@ -210,7 +210,122 @@ export function runJsReferenceSimulation(spec, { useProposed = false, proposedFi
   };
 }
 
-export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = null, viewMode = 'current' } = {}) {
+export function computeCameraWindow({
+  worldLen,
+  cameraMode = 'follow',
+  zoom = 1,
+  curSM = 0,
+  propSM = 0,
+  cameraLock = 'synced',
+  isProposedPane = false,
+}) {
+  const len = Math.max(1, Number(worldLen || 1));
+  if (cameraMode === 'overview') {
+    return { winStart: 0, winEnd: len, span: len, anchorSM: curSM };
+  }
+  const span = Math.max(90, Math.min(len, 210 / Math.max(0.5, Number(zoom || 1))));
+  let anchorSM = Number(curSM || 0);
+  if (cameraLock === 'leader') {
+    anchorSM = Math.max(Number(curSM || 0), Number(propSM || 0));
+  } else if (cameraLock === 'independent') {
+    anchorSM = isProposedPane ? Number(propSM || 0) : Number(curSM || 0);
+  }
+  const winStart = Math.max(0, Math.min(Math.max(0, len - span), anchorSM - span * 0.25));
+  const winEnd = Math.min(len, winStart + span);
+  return { winStart, winEnd, span, anchorSM };
+}
+
+export function resetDualRuns(simState, propState, spec, newSM = 0) {
+  const worldLen = Number(spec?.world?.length_m || 0);
+  const driverKey = spec?.scenario?.driver || 'compliant';
+  const spdFactor = Number(spec?.driver_profiles?.[driverKey]?.speed_factor ?? 1.0);
+  const spd = (Number(spec?.posted_speed_limit_kmh ?? 0) * spdFactor) / 3.6;
+  const clampedM = Math.max(0, Math.min(worldLen > 0 ? worldLen : Math.max(0, newSM), newSM));
+  simState.sM = clampedM;
+  simState.vMs = spd;
+  propState.sM = clampedM;
+  propState.vMs = spd;
+  if (newSM === 0) {
+    simState.tS = 0;
+    propState.tS = 0;
+  }
+  return { sM: clampedM, tS: simState.tS };
+}
+
+export function stepDualStates(simState, propState, integrateFn, { subSteps = 20, dt = 0.05 } = {}) {
+  let curSnap = null;
+  let propSnap = null;
+  for (let i = 0; i < subSteps; i += 1) {
+    curSnap = integrateFn(simState, dt, false);
+    propSnap = integrateFn(propState, dt, true);
+  }
+  return { curSnap, propSnap };
+}
+
+export function computeLiveDeltas(curTel, propTel) {
+  if (!curTel || !propTel) return [];
+  const candidates = [
+    {
+      key: 'safeKmh',
+      label: 'Safe Speed',
+      before: curTel.safeKmh ?? 0,
+      after: propTel.safeKmh ?? 0,
+      unit: ' km/h',
+      higherIsBetter: true,
+    },
+    {
+      key: 'vKmh',
+      label: 'Speed',
+      before: curTel.vKmh ?? 0,
+      after: propTel.vKmh ?? 0,
+      unit: ' km/h',
+      higherIsBetter: false,
+    },
+    {
+      key: 'visM',
+      label: 'Visibility',
+      before: curTel.visM ?? 0,
+      after: propTel.visM ?? 0,
+      unit: ' m',
+      higherIsBetter: true,
+    },
+    {
+      key: 'stopDistM',
+      label: 'Stopping Dist',
+      before: curTel.stopDistM ?? 0,
+      after: propTel.stopDistM ?? 0,
+      unit: ' m',
+      higherIsBetter: false,
+    },
+    {
+      key: 'gripRatio',
+      label: 'Grip Usage',
+      before: curTel.gripRatio ?? 0,
+      after: propTel.gripRatio ?? 0,
+      unit: '%',
+      higherIsBetter: false,
+    },
+  ];
+  const scored = candidates
+    .map((c) => {
+      const delta = Math.round((Number(c.after) - Number(c.before)) * 10) / 10;
+      const absNorm = Math.abs(delta) / Math.max(1, Math.abs(Number(c.before)));
+      const improved = c.higherIsBetter ? delta > 0 : delta < 0;
+      const worsened = c.higherIsBetter ? delta < 0 : delta > 0;
+      return { ...c, delta, absNorm, improved, worsened };
+    })
+    .filter((c) => c.delta !== 0);
+  scored.sort((a, b) => b.absNorm - a.absNorm || Math.abs(b.delta) - Math.abs(a.delta));
+  return scored.slice(0, 4);
+}
+
+export function getScenarioResetKey(spec) {
+  if (!spec) return '';
+  const sc = spec.scenario || {};
+  return [spec.case_id || '', sc.vehicle || '', sc.hour ?? '', sc.weather || '', sc.season || ''].join('|');
+}
+
+export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = null, viewMode = 'current', cameraLock = 'synced' } = {}) {
   const prefersReduced =
     typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -250,29 +365,8 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
   const initVms = (Number(spec?.posted_speed_limit_kmh ?? 0) * (spec?.driver_profiles?.[spec?.scenario?.driver || 'compliant']?.speed_factor ?? 1.0)) / 3.6;
   const simRef = useRef({ sM: 0, vMs: initVms, tS: 0, swerveUntil: 0, lastNarration: 0, lastHud: 0 });
   const propRef = useRef({ sM: 0, vMs: initVms, tS: 0, swerveUntil: 0 });
-
-  const resetTo = useCallback(
-    (newSM = 0) => {
-      const spd = (Number(spec?.posted_speed_limit_kmh ?? 0) * (spec?.driver_profiles?.[spec?.scenario?.driver || 'compliant']?.speed_factor ?? 1.0)) / 3.6;
-      const clampedM = Math.max(0, Math.min(Number(spec?.world?.length_m || 1500), newSM));
-      simRef.current.sM = clampedM;
-      simRef.current.vMs = spd;
-      propRef.current.sM = clampedM;
-      propRef.current.vMs = spd;
-      if (newSM === 0) {
-        simRef.current.tS = 0;
-        propRef.current.tS = 0;
-      }
-      setCurTelemetry((prev) => ({ ...prev, sM: clampedM }));
-      setPropTelemetry((prev) => ({ ...prev, sM: clampedM }));
-    },
-    [spec]
-  );
-
-  useEffect(() => {
-    resetTo(0);
-    setEvents(spec?.reference_run?.events || []);
-  }, [spec?.case_id, spec?.scenario?.vehicle, spec?.scenario?.hour, spec?.scenario?.weather, spec?.scenario?.season, resetTo]);
+  const specRef = useRef(spec);
+  specRef.current = spec;
 
   const hazards = useMemo(() => {
     if (!spec) return [];
@@ -285,50 +379,45 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
     return list.sort((a, b) => a.m - b.m);
   }, [spec]);
 
-  const jumpNextHazard = useCallback(() => {
-    if (!hazards.length) return;
-    const cur = simRef.current.sM + 5;
-    const next = hazards.find((h) => h.m > cur) || hazards[0];
-    resetTo(Math.max(0, next.m - 40));
-  }, [hazards, resetTo]);
-
   const integrateState = useCallback(
     (st, dtStep, useProp) => {
-      const worldLen = Number(spec.world.length_m);
-      const scenario = spec.scenario || {};
-      const phys = spec.physics || {};
-      const drv = spec.driver_profiles?.[scenario.driver || 'compliant'] || {};
+      const sp = specRef.current;
+      if (!sp?.sections?.length) return makeInitTel();
+      const worldLen = Number(sp.world.length_m);
+      const scenario = sp.scenario || {};
+      const phys = sp.physics || {};
+      const drv = sp.driver_profiles?.[scenario.driver || 'compliant'] || {};
       const spdFactor = Number(drv.speed_factor ?? 1.0);
       const g = Number(phys.gravity_mps2 ?? 9.81);
       const wet = scenario.weather === 'rain' || scenario.season === 'monsoon';
-      const flags = resolveFixFlags(spec, useProp, proposedFixes);
+      const flags = resolveFixFlags(sp, useProp, proposedFixes);
       let fEff = Number(wet ? phys.friction.wet : phys.friction.dry);
       if (flags.hfst) fEff += wet ? Number(phys.hfst_wet_friction_bonus ?? 0.04) : 0.01;
-      if ((spec.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
+      if ((sp.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
         fEff = Math.max(0.06, fEff - Number(phys.wet_defect_friction_penalty ?? 0.02));
       }
       const comfortA = Number(wet ? phys.decel_mps2.wet : phys.decel_mps2.dry);
       const hr = Number(scenario.hour ?? 12);
       const night = hr >= 18 || hr < 6;
-      const unlit = !((spec.furniture?.street_lights || []).length > 0 || flags.lights);
+      const unlit = !((sp.furniture?.street_lights || []).length > 0 || flags.lights);
       const tr = Number(night && unlit ? phys.reaction_s.unlit : phys.reaction_s.lit);
-      const postedLimit = Number(useProp && overrideLimitKmh != null ? overrideLimitKmh : spec.posted_speed_limit_kmh);
+      const postedLimit = Number(useProp && overrideLimitKmh != null ? overrideLimitKmh : sp.posted_speed_limit_kmh);
       const hasSigns = flags.signs;
 
-      const sec = sectionAt(spec.sections, st.sM);
+      const sec = sectionAt(sp.sections, st.sM);
       const safeKmh = safeSpeedFromSpec(sec, scenario, useProp);
       const vKmh = st.vMs * 3.6;
-      const visM = visibleRangeFromSpec(spec, st.sM, scenario, useProp, proposedFixes);
+      const visM = visibleRangeFromSpec(sp, st.sM, scenario, useProp, proposedFixes);
 
       let targetKmh = postedLimit * spdFactor;
-      const cam = spec.furniture?.camera;
+      const cam = sp.furniture?.camera;
       if (cam && Math.abs(st.sM - cam.at_m) <= (cam.half_len_m || 120)) {
-        const camRed = Number(spec.enforcement_cfg?.camera_overspeed_reduction ?? 0.65);
+        const camRed = Number(sp.enforcement_cfg?.camera_overspeed_reduction ?? 0.65);
         targetKmh = postedLimit + (targetKmh - postedLimit) * (1 - camRed);
       }
       const lookHorizon = hasSigns ? 260 : visM;
       let aheadTarget = targetKmh;
-      for (const cand of spec.sections) {
+      for (const cand of sp.sections) {
         const distTo = cand.start_m - st.sM;
         if (distTo >= -20 && distTo <= lookHorizon && (cand.type === 'curve' || cand.type === 'village')) {
           const cSafe = safeSpeedFromSpec(cand, scenario, useProp);
@@ -349,8 +438,8 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       if (dv < -0.5) aLong = -Math.max(comfortA, Math.min(5.5, Math.abs(dv) / 1.5));
       else if (dv > 0.2) aLong = Math.min(scenario.vehicle === 'truck' ? 1.0 : 1.8, dv / 1.5);
 
-      if (!flags.patched) {
-        for (const ph of spec.defects?.potholes || []) {
+      if (dtStep > 0 && !flags.patched) {
+        for (const ph of sp.defects?.potholes || []) {
           if (Math.abs(ph.at_m - st.sM) <= 1.2) {
             st.vMs = Math.max(4, st.vMs - 0.8);
             st.swerveUntil = st.tS + 0.6;
@@ -363,12 +452,14 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       const aLat = sec?.type === 'curve' && rM ? Math.max(0, (st.vMs * st.vMs) / rM - g * eFrac) : 0;
       const gripRatio = Math.sqrt(aLong * aLong + aLat * aLat) / Math.max(g * fEff, 0.5);
 
-      st.vMs = Math.max(4, st.vMs + aLong * dtStep);
-      st.sM += st.vMs * dtStep;
-      st.tS += dtStep;
-      if (st.sM >= worldLen) {
-        st.sM = 0;
-        st.vMs = (postedLimit * spdFactor) / 3.6;
+      if (dtStep > 0) {
+        st.vMs = Math.max(4, st.vMs + aLong * dtStep);
+        st.sM += st.vMs * dtStep;
+        st.tS += dtStep;
+        if (st.sM >= worldLen) {
+          st.sM = 0;
+          st.vMs = (postedLimit * spdFactor) / 3.6;
+        }
       }
 
       const reactionDistM = st.vMs * tr;
@@ -376,7 +467,7 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       const nextHz = hazards.find((h) => h.m > st.sM) || null;
       return {
         sM: Math.round(st.sM),
-        vKmh: Math.round(vKmh),
+        vKmh: Math.round(st.vMs * 3.6),
         safeKmh,
         visM,
         stopDistM: Math.round(reactionDistM + brakingDistM),
@@ -395,12 +486,68 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
         tS: Math.round(st.tS * 10) / 10,
       };
     },
-    [spec, hazards, proposedFixes, overrideLimitKmh, prefersReduced]
+    [hazards, proposedFixes, overrideLimitKmh, prefersReduced, makeInitTel]
   );
+
+  const updateNarration = useCallback(
+    (curSnap, propSnap) => {
+      if (viewMode === 'split') {
+        setLiveMsg(
+          `Before: ${curSnap.vKmh} km/h (safe ${curSnap.safeKmh} km/h) at ${curSnap.sM} m. After: ${propSnap.vKmh} km/h (safe ${propSnap.safeKmh} km/h) at ${propSnap.sM} m.`
+        );
+      } else {
+        const activeSnap = viewMode === 'proposed' ? propSnap : curSnap;
+        const msg = activeSnap.nextHazard
+          ? `Approaching ${activeSnap.nextHazard.label} in ${activeSnap.nextHazard.dist_m} m, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`
+          : `Section ${activeSnap.section?.label || ''}, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`;
+        setLiveMsg(msg);
+      }
+    },
+    [viewMode]
+  );
+
+  const resetTo = useCallback(
+    (newSM = 0) => {
+      const sp = specRef.current;
+      if (!sp) return;
+      resetDualRuns(simRef.current, propRef.current, sp, newSM);
+      const curSnap = integrateState(simRef.current, 0, false);
+      const propSnap = integrateState(propRef.current, 0, true);
+      setCurTelemetry(curSnap);
+      setPropTelemetry(propSnap);
+      updateNarration(curSnap, propSnap);
+    },
+    [integrateState, updateNarration]
+  );
+
+  const resetToRef = useRef(resetTo);
+  resetToRef.current = resetTo;
+  const resetKey = getScenarioResetKey(spec);
+  const prevResetKeyRef = useRef('');
+
+  useEffect(() => {
+    if (!resetKey) return;
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      resetToRef.current(0);
+    } else {
+      // Spec updated (e.g. toggling fixes or speed limit): preserve sM and clock, refresh telemetry
+      setCurTelemetry(integrateState(simRef.current, 0, false));
+      setPropTelemetry(integrateState(propRef.current, 0, true));
+    }
+    setEvents(specRef.current?.reference_run?.events || []);
+  }, [resetKey, spec, integrateState]);
+
+  const jumpNextHazard = useCallback(() => {
+    if (!hazards.length) return;
+    const cur = simRef.current.sM + 5;
+    const next = hazards.find((h) => h.m > cur) || hazards[0];
+    resetTo(Math.max(0, next.m - 40));
+  }, [hazards, resetTo]);
 
   const stepPhysicsOnce = useCallback(
     (dtStep) => {
-      if (!spec?.sections?.length) return;
+      if (!specRef.current?.sections?.length) return;
       const curSnapshot = integrateState(simRef.current, dtStep, false);
       const propSnapshot = integrateState(propRef.current, dtStep, true);
       const nowMs = performance.now();
@@ -411,15 +558,35 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       }
       if (nowMs - simRef.current.lastNarration > 2000) {
         simRef.current.lastNarration = nowMs;
-        const activeSnap = viewMode === 'proposed' ? propSnapshot : curSnapshot;
-        const msg = activeSnap.nextHazard
-          ? `Approaching ${activeSnap.nextHazard.label} in ${activeSnap.nextHazard.dist_m} m, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`
-          : `Section ${activeSnap.section?.label || ''}, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`;
-        setLiveMsg(msg);
+        updateNarration(curSnapshot, propSnapshot);
       }
     },
-    [spec, integrateState, viewMode]
+    [integrateState, updateNarration]
   );
+
+  const stepForward = useCallback(() => {
+    if (!specRef.current?.sections?.length) return;
+    const dt = Number(specRef.current?.physics?.dt_reference_s ?? 0.05);
+    const { curSnap, propSnap } = stepDualStates(simRef.current, propRef.current, integrateState, { subSteps: 24, dt });
+    if (curSnap && propSnap) {
+      setCurTelemetry(curSnap);
+      setPropTelemetry(propSnap);
+      updateNarration(curSnap, propSnap);
+    }
+  }, [integrateState, updateNarration]);
+
+  const stepBackward = useCallback(() => {
+    if (!specRef.current?.sections?.length) return;
+    simRef.current.sM = Math.max(0, simRef.current.sM - 25);
+    propRef.current.sM = Math.max(0, propRef.current.sM - 25);
+    simRef.current.tS = Math.max(0, simRef.current.tS - 1.2);
+    propRef.current.tS = simRef.current.tS;
+    const curSnap = integrateState(simRef.current, 0, false);
+    const propSnap = integrateState(propRef.current, 0, true);
+    setCurTelemetry(curSnap);
+    setPropTelemetry(propSnap);
+    updateNarration(curSnap, propSnap);
+  }, [integrateState, updateNarration]);
 
   useEffect(() => {
     let rafId = 0;
@@ -452,16 +619,18 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
     setCameraMode,
     zoom,
     setZoom,
+    cameraLock,
     telemetry: activeTelemetry,
     splitTelemetry: { current: curTelemetry, proposed: propTelemetry },
     simRef,
+    propRef,
     liveMsg,
     events,
     hazards,
     resetTo,
     jumpNextHazard,
-    stepForward: () => resetTo(simRef.current.sM + 25),
-    stepBackward: () => resetTo(simRef.current.sM - 25),
+    stepForward,
+    stepBackward,
     prefersReduced,
   };
 }

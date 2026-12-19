@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { runJsReferenceSimulation, safeSpeedFromSpec, visibleRangeFromSpec } from '../sim/useSimulation.js';
+import {
+  computeCameraWindow,
+  getScenarioResetKey,
+  resetDualRuns,
+  runJsReferenceSimulation,
+  safeSpeedFromSpec,
+  stepDualStates,
+  visibleRangeFromSpec,
+} from '../sim/useSimulation.js';
 
 const TEST_SPEC = {
   case_id: 'spec_test_01',
@@ -65,5 +73,79 @@ describe('Simulation v2 JS integrator & parity', () => {
     expect(r1.summary.distance_m).toBe(1200);
     expect(r1.events.some((e) => e.type === 'POTHOLE_HIT')).toBe(true);
     expect(r1.events.some((e) => e.type === 'HEADLIGHT_OVERRUN')).toBe(true);
+  });
+
+  it('shares the exact same start sM and tS across Before and After runs on reset/replay', () => {
+    const curState = { sM: 420, vMs: 12, tS: 19.5 };
+    const propState = { sM: 390, vMs: 10, tS: 19.5 };
+    resetDualRuns(curState, propState, TEST_SPEC, 0);
+    expect(curState.sM).toBe(0);
+    expect(propState.sM).toBe(0);
+    expect(curState.tS).toBe(0);
+    expect(propState.tS).toBe(0);
+
+    resetDualRuns(curState, propState, TEST_SPEC, 250);
+    expect(curState.sM).toBe(250);
+    expect(propState.sM).toBe(250);
+    expect(curState.tS).toBe(propState.tS);
+  });
+
+  it('advances both Before and After runs together when stepping', () => {
+    const curState = { sM: 100, vMs: 20, tS: 5 };
+    const propState = { sM: 100, vMs: 18, tS: 5 };
+    const integrateMock = (st, dt, isProp) => {
+      st.sM += (isProp ? 14 : 20) * dt;
+      st.tS += dt;
+      return { sM: Math.round(st.sM), tS: st.tS, vKmh: Math.round((isProp ? 14 : 20) * 3.6) };
+    };
+    const { curSnap, propSnap } = stepDualStates(curState, propState, integrateMock, { subSteps: 10, dt: 0.1 });
+    expect(curSnap.sM).toBeGreaterThan(100);
+    expect(propSnap.sM).toBeGreaterThan(100);
+    expect(curState.tS).toBeCloseTo(6.0, 5);
+    expect(propState.tS).toBeCloseTo(6.0, 5);
+  });
+
+  it('keeps scenario reset key unchanged when fixes or view toggle change so sM is not reset', () => {
+    const specInitial = { ...TEST_SPEC, furniture: { ...TEST_SPEC.furniture, proposed: [{ id: 'chevrons' }] } };
+    const specAfterFixToggle = {
+      ...TEST_SPEC,
+      furniture: { ...TEST_SPEC.furniture, proposed: [{ id: 'chevrons' }, { id: 'solar_studs' }] },
+      posted_speed_limit_proposed_kmh: 60,
+    };
+    expect(getScenarioResetKey(specInitial)).toBe(getScenarioResetKey(specAfterFixToggle));
+  });
+
+  it('produces identical winStart and winEnd for both panes when Synced camera lock is active', () => {
+    const left = computeCameraWindow({
+      worldLen: 1200,
+      cameraMode: 'follow',
+      zoom: 1,
+      curSM: 450,
+      propSM: 380,
+      cameraLock: 'synced',
+      isProposedPane: false,
+    });
+    const right = computeCameraWindow({
+      worldLen: 1200,
+      cameraMode: 'follow',
+      zoom: 1,
+      curSM: 450,
+      propSM: 380,
+      cameraLock: 'synced',
+      isProposedPane: true,
+    });
+    expect(left.winStart).toBe(right.winStart);
+    expect(left.winEnd).toBe(right.winEnd);
+
+    const indRight = computeCameraWindow({
+      worldLen: 1200,
+      cameraMode: 'follow',
+      zoom: 1,
+      curSM: 450,
+      propSM: 380,
+      cameraLock: 'independent',
+      isProposedPane: true,
+    });
+    expect(indRight.winStart).not.toBe(left.winStart);
   });
 });
