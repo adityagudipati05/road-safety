@@ -239,7 +239,7 @@ export function ControlBar({
       </div>
 
       {/* Conditions Provenance Strip + Proposed Fix Toggles */}
-      <div className="space-y-2 border-t border-borderTone pt-2 text-[11px] text-textSecondary">
+      <div data-testid="sim-F28-assumptions" className="space-y-2 border-t border-borderTone pt-2 text-[11px] text-textSecondary">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-textPrimary">Conditions used:</span>
@@ -294,7 +294,7 @@ export function ControlBar({
             <button
               key={k}
               type="button"
-              data-testid={k === 'furniture' ? 'sim-F14-furniture' : undefined}
+              data-testid={k === 'furniture' ? 'sim-F14-furniture' : k === 'defects' ? 'sim-F06-defects' : undefined}
               onClick={() => onToggleLayer(k)}
               aria-pressed={layers[k]}
               className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${layers[k] ? 'border-tealSafe bg-tealSafe-soft text-tealSafe-ink' : 'border-borderTone text-textMuted'}`}

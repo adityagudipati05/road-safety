@@ -11,9 +11,7 @@ import { LadderStrip } from './LadderStrip.jsx';
 import { StoppingBar } from './StoppingBar.jsx';
 import { FrictionCircle } from './FrictionCircle.jsx';
 import { RiskPanel } from './RiskPanel.jsx';
-import { EventLog } from './EventLog.jsx';
 import { Scorecard } from './Scorecard.jsx';
-import { AssumptionsDrawer } from './AssumptionsDrawer.jsx';
 
 export function DriveSimulation({ spec, scenarioParams, onChangeScenario, proposedFixes, onToggleFix, overrideLimit, onChangeOverrideLimit }) {
   const [layers, setLayers] = useState({
@@ -137,12 +135,8 @@ export function DriveSimulation({ spec, scenarioParams, onChangeScenario, propos
       {/* Risk & Scenario Severity */}
       <RiskPanel spec={spec} onJumpSection={handleJumpSection} />
 
-      {/* Scorecard & Event Log */}
+      {/* Scorecard */}
       <Scorecard spec={spec} proposedFixes={proposedFixes} onSendToChat={handleSendToChat} sendingChat={sendingChat} />
-      <EventLog events={sim.events} onSeek={sim.resetTo} />
-
-      {/* Provenance, Unknowns & Assumptions Drawer */}
-      <AssumptionsDrawer spec={spec} />
     </div>
   );
 }
