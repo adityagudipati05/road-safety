@@ -23,8 +23,26 @@ export function safeSpeedFromSpec(section, scenario, useProposed = false) {
   return Number(vMap[key] ?? 60);
 }
 
-export function visibleRangeFromSpec(spec, sM, scenario, useProposed = false) {
+export function resolveFixFlags(spec, useProposed = false, proposedFixes = null) {
+  const installed = new Set(spec?.furniture?.installed || []);
+  const pf = new Set(proposedFixes ?? spec?.scenario?.proposed_fixes ?? []);
+  const hasProp = Boolean(useProposed) && pf.size > 0;
+  return {
+    lights: installed.has('street_lit') || (Boolean(useProposed) && (Boolean(spec?.lighting_proposed) || pf.has('street_lighting_village'))),
+    studs: Boolean(spec?.furniture?.studs_installed) || (hasProp && (pf.has('solar_studs') || pf.has('reflective_studs') || pf.has('fog_dust_active_studs_and_close_chevrons') || pf.has('speed_step_ladder') || pf.has('glare_anti_glare_and_delineators'))),
+    signs: installed.has('has_speed_signs') || (hasProp && (pf.has('speed_signs_and_curve_warning') || pf.has('speed_step_ladder') || pf.has('village_crossing_calming'))),
+    chevrons: installed.has('has_chevrons') || (hasProp && (pf.has('chevrons') || pf.has('fog_dust_active_studs_and_close_chevrons'))),
+    rumble: installed.has('has_rumble_strips') || (hasProp && (pf.has('rumble_strips') || pf.has('speed_step_ladder') || pf.has('village_crossing_calming'))),
+    hfst: Boolean(spec?.hfst_proposed && useProposed) || (hasProp && pf.has('high_friction_surfacing')),
+    patched: hasProp && pf.has('pothole_patching'),
+    markings: hasProp && pf.has('thermoplastic_markings'),
+    shoulderPaved: installed.has('shoulder_paved') || (hasProp && pf.has('shoulder_paving')),
+  };
+}
+
+export function visibleRangeFromSpec(spec, sM, scenario, useProposed = false, proposedFixes = null) {
   const vis = spec?.visibility || {};
+  const flags = resolveFixFlags(spec, useProposed, proposedFixes);
   const w = scenario?.weather || 'clear';
   const s = scenario?.season || 'dry';
   const hr = Number(scenario?.hour ?? 12);
@@ -39,14 +57,12 @@ export function visibleRangeFromSpec(spec, sM, scenario, useProposed = false) {
     base = Number(vis.day_clear ?? 220);
   } else {
     const lights = spec?.furniture?.street_lights || [];
-    const litRoad = (useProposed && Boolean(spec?.lighting_proposed)) || lights.some((lp) => Math.abs(sM - lp.at_m) <= 45);
-    if (litRoad) {
+    if (flags.lights || lights.some((lp) => Math.abs(sM - lp.at_m) <= 45)) {
       base = Number(vis.lit_m ?? 120);
     } else {
       base = Number(wet ? vis.headlight_m?.rain ?? 40 : vis.headlight_m?.dry ?? 60);
     }
-    const hasStuds = useProposed || Boolean(spec?.furniture?.studs_installed);
-    if (hasStuds && w !== 'fog' && w !== 'dust') {
+    if (flags.studs && w !== 'fog' && w !== 'dust') {
       base = Math.max(base, Number(vis.stud_guidance_m ?? 90));
     }
   }
@@ -71,28 +87,28 @@ export function runJsReferenceSimulation(spec, { useProposed = false, proposedFi
   const phys = spec.physics || {};
   const drv = spec.driver_profiles?.[scenario.driver || 'compliant'] || {};
   const spdFactor = Number(drv.speed_factor ?? 1.0);
+  const flags = resolveFixFlags(spec, useProposed, proposedFixes);
   const dt = Number(phys.dt_reference_s ?? 0.05);
   const g = Number(phys.gravity_mps2 ?? 9.81);
   const wet = scenario.weather === 'rain' || scenario.season === 'monsoon';
   let fEff = Number(wet ? phys.friction.wet : phys.friction.dry);
-  if (useProposed && (proposedFixes.includes('high_friction_surfacing') || spec.hfst_proposed)) {
+  if (flags.hfst) {
     fEff += wet ? Number(phys.hfst_wet_friction_bonus ?? 0.04) : 0.01;
   }
-  if ((spec.defects?.potholes_per_km || 0) >= 4 && wet) {
+  if ((spec.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
     fEff = Math.max(0.06, fEff - Number(phys.wet_defect_friction_penalty ?? 0.02));
   }
   const comfortA = Number(wet ? phys.decel_mps2.wet : phys.decel_mps2.dry);
   const hr = Number(scenario.hour ?? 12);
   const night = hr >= 18 || hr < 6;
-  const unlit = !((spec.furniture?.street_lights || []).length > 0 || (useProposed && spec.lighting_proposed));
+  const unlit = !((spec.furniture?.street_lights || []).length > 0 || flags.lights);
   const tr = Number(night && unlit ? phys.reaction_s.unlit : phys.reaction_s.lit);
 
-  const postedLimit = Number(overrideLimitKmh ?? spec.posted_speed_limit_kmh);
-  const installed = new Set(spec.furniture?.installed || []);
-  const hasSigns = useProposed || installed.has('has_speed_signs') || proposedFixes.includes('speed_signs_and_curve_warning');
+  const postedLimit = Number(useProposed && overrideLimitKmh != null ? overrideLimitKmh : spec.posted_speed_limit_kmh);
+  const hasSigns = flags.signs;
   const cam = spec.furniture?.camera;
   const camRed = cam ? Number(spec.enforcement_cfg?.camera_overspeed_reduction ?? 0.65) : 0;
-  const potholes = [...(spec.defects?.potholes || [])].sort((a, b) => a.at_m - b.at_m);
+  const potholes = flags.patched ? [] : [...(spec.defects?.potholes || [])].sort((a, b) => a.at_m - b.at_m);
   let pIdx = 0;
 
   let sM = 0;
@@ -118,26 +134,28 @@ export function runJsReferenceSimulation(spec, { useProposed = false, proposedFi
     const sec = sectionAt(sections, sM);
     const safeKmh = safeSpeedFromSpec(sec, scenario, useProposed);
     const vKmh = vMs * 3.6;
-    const visM = visibleRangeFromSpec(spec, sM, scenario, useProposed);
+    const visM = visibleRangeFromSpec(spec, sM, scenario, useProposed, proposedFixes);
 
     let targetKmh = postedLimit * spdFactor;
     if (cam && Math.abs(sM - cam.at_m) <= (cam.half_len_m || 120)) {
       targetKmh = postedLimit + (targetKmh - postedLimit) * (1 - camRed);
     }
-    const lookHorizon = hasSigns && (scenario.driver || 'compliant') === 'compliant' ? 260 : visM;
+    const lookHorizon = hasSigns ? 260 : visM;
     let aheadTarget = targetKmh;
     for (const cand of sections) {
       const distTo = cand.start_m - sM;
       if (distTo >= -20 && distTo <= lookHorizon && (cand.type === 'curve' || cand.type === 'village')) {
         const cSafe = safeSpeedFromSpec(cand, scenario, useProposed);
-        if (hasSigns || scenario.driver === 'compliant' || distTo <= visM) {
+        if (hasSigns || distTo <= visM) {
           const reqMs = Math.sqrt(Math.max(0, (cSafe / 3.6) ** 2 + 2 * comfortA * Math.max(0, distTo - vMs * tr * 0.4)));
           aheadTarget = Math.min(aheadTarget, reqMs * 3.6);
         }
       }
     }
-    if (hasSigns || (scenario.driver || 'compliant') === 'compliant') {
-      aheadTarget = Math.min(aheadTarget, safeKmh * ((scenario.driver || 'compliant') === 'compliant' ? 1.0 : 1.08));
+    if (hasSigns && (sec?.type === 'curve' || sec?.type === 'village')) {
+      aheadTarget = Math.min(aheadTarget, safeKmh);
+    } else if (!hasSigns && (sec?.type === 'curve' || sec?.type === 'village') && sM - (sec?.start_m || 0) >= visM * 0.3) {
+      aheadTarget = Math.min(aheadTarget, safeKmh);
     }
     const desiredMs = aheadTarget / 3.6;
     const dv = desiredMs - vMs;
@@ -200,49 +218,53 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
   const [speedMult, setSpeedMult] = useState(1);
   const [cameraMode, setCameraMode] = useState('follow');
   const [zoom, setZoom] = useState(1);
-  const [telemetry, setTelemetry] = useState({
-    sM: 0,
-    vKmh: Number(spec?.posted_speed_limit_kmh ?? 0),
-    safeKmh: Number(spec?.posted_speed_limit_kmh ?? 0),
-    visM: 60,
-    stopDistM: 40,
-    reactionDistM: 20,
-    brakingDistM: 20,
-    aLong: 0,
-    aLat: 0,
-    gripRatio: 0,
-    section: null,
-    nextHazard: null,
-    overSafe: false,
-    overLimit: false,
-    skidWarn: false,
-    rolloverWarn: false,
-    swerveOffsetM: 0,
-    tS: 0,
-  });
+  const makeInitTel = useCallback(
+    () => ({
+      sM: 0,
+      vKmh: Number(spec?.posted_speed_limit_kmh ?? 0),
+      safeKmh: Number(spec?.posted_speed_limit_kmh ?? 0),
+      visM: 60,
+      stopDistM: 40,
+      reactionDistM: 20,
+      brakingDistM: 20,
+      aLong: 0,
+      aLat: 0,
+      gripRatio: 0,
+      section: null,
+      nextHazard: null,
+      overSafe: false,
+      overLimit: false,
+      skidWarn: false,
+      rolloverWarn: false,
+      swerveOffsetM: 0,
+      tS: 0,
+    }),
+    [spec]
+  );
+
+  const [curTelemetry, setCurTelemetry] = useState(makeInitTel);
+  const [propTelemetry, setPropTelemetry] = useState(makeInitTel);
   const [liveMsg, setLiveMsg] = useState('');
   const [events, setEvents] = useState(spec?.reference_run?.events || []);
 
-  const simRef = useRef({
-    sM: 0,
-    vMs: (Number(spec?.posted_speed_limit_kmh ?? 0) * (spec?.driver_profiles?.[spec?.scenario?.driver || 'compliant']?.speed_factor ?? 1.0)) / 3.6,
-    tS: 0,
-    cooldowns: {},
-    swerveUntil: 0,
-    lastNarration: 0,
-    lastHud: 0,
-  });
+  const initVms = (Number(spec?.posted_speed_limit_kmh ?? 0) * (spec?.driver_profiles?.[spec?.scenario?.driver || 'compliant']?.speed_factor ?? 1.0)) / 3.6;
+  const simRef = useRef({ sM: 0, vMs: initVms, tS: 0, swerveUntil: 0, lastNarration: 0, lastHud: 0 });
+  const propRef = useRef({ sM: 0, vMs: initVms, tS: 0, swerveUntil: 0 });
 
   const resetTo = useCallback(
     (newSM = 0) => {
       const spd = (Number(spec?.posted_speed_limit_kmh ?? 0) * (spec?.driver_profiles?.[spec?.scenario?.driver || 'compliant']?.speed_factor ?? 1.0)) / 3.6;
-      simRef.current.sM = Math.max(0, Math.min(Number(spec?.world?.length_m || 1500), newSM));
+      const clampedM = Math.max(0, Math.min(Number(spec?.world?.length_m || 1500), newSM));
+      simRef.current.sM = clampedM;
       simRef.current.vMs = spd;
+      propRef.current.sM = clampedM;
+      propRef.current.vMs = spd;
       if (newSM === 0) {
         simRef.current.tS = 0;
-        simRef.current.cooldowns = {};
+        propRef.current.tS = 0;
       }
-      setTelemetry((prev) => ({ ...prev, sM: simRef.current.sM }));
+      setCurTelemetry((prev) => ({ ...prev, sM: clampedM }));
+      setPropTelemetry((prev) => ({ ...prev, sM: clampedM }));
     },
     [spec]
   );
@@ -270,10 +292,8 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
     resetTo(Math.max(0, next.m - 40));
   }, [hazards, resetTo]);
 
-  const stepPhysicsOnce = useCallback(
-    (dtStep) => {
-      if (!spec?.sections?.length) return;
-      const st = simRef.current;
+  const integrateState = useCallback(
+    (st, dtStep, useProp) => {
       const worldLen = Number(spec.world.length_m);
       const scenario = spec.scenario || {};
       const phys = spec.physics || {};
@@ -281,27 +301,24 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       const spdFactor = Number(drv.speed_factor ?? 1.0);
       const g = Number(phys.gravity_mps2 ?? 9.81);
       const wet = scenario.weather === 'rain' || scenario.season === 'monsoon';
-      const useProp = viewMode === 'proposed';
+      const flags = resolveFixFlags(spec, useProp, proposedFixes);
       let fEff = Number(wet ? phys.friction.wet : phys.friction.dry);
-      if (useProp && (proposedFixes.includes('high_friction_surfacing') || spec.hfst_proposed)) {
-        fEff += wet ? Number(phys.hfst_wet_friction_bonus ?? 0.04) : 0.01;
-      }
-      if ((spec.defects?.potholes_per_km || 0) >= 4 && wet) {
+      if (flags.hfst) fEff += wet ? Number(phys.hfst_wet_friction_bonus ?? 0.04) : 0.01;
+      if ((spec.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
         fEff = Math.max(0.06, fEff - Number(phys.wet_defect_friction_penalty ?? 0.02));
       }
       const comfortA = Number(wet ? phys.decel_mps2.wet : phys.decel_mps2.dry);
       const hr = Number(scenario.hour ?? 12);
       const night = hr >= 18 || hr < 6;
-      const unlit = !((spec.furniture?.street_lights || []).length > 0 || (useProp && spec.lighting_proposed));
+      const unlit = !((spec.furniture?.street_lights || []).length > 0 || flags.lights);
       const tr = Number(night && unlit ? phys.reaction_s.unlit : phys.reaction_s.lit);
-      const postedLimit = Number(overrideLimitKmh ?? spec.posted_speed_limit_kmh);
-      const installed = new Set(spec.furniture?.installed || []);
-      const hasSigns = useProp || installed.has('has_speed_signs') || proposedFixes.includes('speed_signs_and_curve_warning');
+      const postedLimit = Number(useProp && overrideLimitKmh != null ? overrideLimitKmh : spec.posted_speed_limit_kmh);
+      const hasSigns = flags.signs;
 
       const sec = sectionAt(spec.sections, st.sM);
       const safeKmh = safeSpeedFromSpec(sec, scenario, useProp);
       const vKmh = st.vMs * 3.6;
-      const visM = visibleRangeFromSpec(spec, st.sM, scenario, useProp);
+      const visM = visibleRangeFromSpec(spec, st.sM, scenario, useProp, proposedFixes);
 
       let targetKmh = postedLimit * spdFactor;
       const cam = spec.furniture?.camera;
@@ -309,35 +326,35 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
         const camRed = Number(spec.enforcement_cfg?.camera_overspeed_reduction ?? 0.65);
         targetKmh = postedLimit + (targetKmh - postedLimit) * (1 - camRed);
       }
-
-      const lookHorizon = hasSigns && (scenario.driver || 'compliant') === 'compliant' ? 260 : visM;
+      const lookHorizon = hasSigns ? 260 : visM;
       let aheadTarget = targetKmh;
       for (const cand of spec.sections) {
         const distTo = cand.start_m - st.sM;
         if (distTo >= -20 && distTo <= lookHorizon && (cand.type === 'curve' || cand.type === 'village')) {
           const cSafe = safeSpeedFromSpec(cand, scenario, useProp);
-          if (hasSigns || scenario.driver === 'compliant' || distTo <= visM) {
+          if (hasSigns || distTo <= visM) {
             const reqMs = Math.sqrt(Math.max(0, (cSafe / 3.6) ** 2 + 2 * comfortA * Math.max(0, distTo - st.vMs * tr * 0.4)));
             aheadTarget = Math.min(aheadTarget, reqMs * 3.6);
           }
         }
       }
-      if (hasSigns || (scenario.driver || 'compliant') === 'compliant') {
-        aheadTarget = Math.min(aheadTarget, safeKmh * ((scenario.driver || 'compliant') === 'compliant' ? 1.0 : 1.08));
+      if (hasSigns && (sec?.type === 'curve' || sec?.type === 'village')) {
+        aheadTarget = Math.min(aheadTarget, safeKmh);
+      } else if (!hasSigns && (sec?.type === 'curve' || sec?.type === 'village') && st.sM - (sec?.start_m || 0) >= visM * 0.3) {
+        aheadTarget = Math.min(aheadTarget, safeKmh);
       }
 
       const dv = aheadTarget / 3.6 - st.vMs;
       let aLong = 0;
-      if (dv < -0.5) {
-        aLong = -Math.max(comfortA, Math.min(5.5, Math.abs(dv) / 1.5));
-      } else if (dv > 0.2) {
-        aLong = Math.min(scenario.vehicle === 'truck' ? 1.0 : 1.8, dv / 1.5);
-      }
+      if (dv < -0.5) aLong = -Math.max(comfortA, Math.min(5.5, Math.abs(dv) / 1.5));
+      else if (dv > 0.2) aLong = Math.min(scenario.vehicle === 'truck' ? 1.0 : 1.8, dv / 1.5);
 
-      for (const ph of spec.defects?.potholes || []) {
-        if (Math.abs(ph.at_m - st.sM) <= 1.2) {
-          st.vMs = Math.max(4, st.vMs - 0.8);
-          st.swerveUntil = st.tS + 0.6;
+      if (!flags.patched) {
+        for (const ph of spec.defects?.potholes || []) {
+          if (Math.abs(ph.at_m - st.sM) <= 1.2) {
+            st.vMs = Math.max(4, st.vMs - 0.8);
+            st.swerveUntil = st.tS + 0.6;
+          }
         }
       }
 
@@ -356,43 +373,52 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
 
       const reactionDistM = st.vMs * tr;
       const brakingDistM = (st.vMs * st.vMs) / (2 * Math.max(comfortA, 0.5));
-      const stopDistM = reactionDistM + brakingDistM;
       const nextHz = hazards.find((h) => h.m > st.sM) || null;
+      return {
+        sM: Math.round(st.sM),
+        vKmh: Math.round(vKmh),
+        safeKmh,
+        visM,
+        stopDistM: Math.round(reactionDistM + brakingDistM),
+        reactionDistM: Math.round(reactionDistM),
+        brakingDistM: Math.round(brakingDistM),
+        aLong: Math.round(aLong * 100) / 100,
+        aLat: Math.round(aLat * 100) / 100,
+        gripRatio: Math.round(gripRatio * 100),
+        section: sec,
+        nextHazard: nextHz ? { ...nextHz, dist_m: Math.max(0, Math.round(nextHz.m - st.sM)) } : null,
+        overSafe: vKmh > safeKmh + 1,
+        overLimit: vKmh > postedLimit + 2,
+        skidWarn: gripRatio > Number(phys.friction_circle_warn_ratio ?? 0.8),
+        rolloverWarn: scenario.vehicle === 'truck' && rM && aLat / g > Number(phys.truck_rollover_lat_g ?? 0.35),
+        swerveOffsetM: st.tS < st.swerveUntil && !prefersReduced ? 0.65 : 0,
+        tS: Math.round(st.tS * 10) / 10,
+      };
+    },
+    [spec, hazards, proposedFixes, overrideLimitKmh, prefersReduced]
+  );
+
+  const stepPhysicsOnce = useCallback(
+    (dtStep) => {
+      if (!spec?.sections?.length) return;
+      const curSnapshot = integrateState(simRef.current, dtStep, false);
+      const propSnapshot = integrateState(propRef.current, dtStep, true);
       const nowMs = performance.now();
-
-      if (nowMs - st.lastHud > 120) {
-        st.lastHud = nowMs;
-        setTelemetry({
-          sM: Math.round(st.sM),
-          vKmh: Math.round(vKmh),
-          safeKmh,
-          visM,
-          stopDistM: Math.round(stopDistM),
-          reactionDistM: Math.round(reactionDistM),
-          brakingDistM: Math.round(brakingDistM),
-          aLong: Math.round(aLong * 100) / 100,
-          aLat: Math.round(aLat * 100) / 100,
-          gripRatio: Math.round(gripRatio * 100),
-          section: sec,
-          nextHazard: nextHz ? { ...nextHz, dist_m: Math.max(0, Math.round(nextHz.m - st.sM)) } : null,
-          overSafe: vKmh > safeKmh + 1,
-          overLimit: vKmh > postedLimit + 2,
-          skidWarn: gripRatio > Number(phys.friction_circle_warn_ratio ?? 0.8),
-          rolloverWarn: scenario.vehicle === 'truck' && rM && aLat / g > Number(phys.truck_rollover_lat_g ?? 0.35),
-          swerveOffsetM: st.tS < st.swerveUntil && !prefersReduced ? 0.65 : 0,
-          tS: Math.round(st.tS * 10) / 10,
-        });
+      if (nowMs - simRef.current.lastHud > 120) {
+        simRef.current.lastHud = nowMs;
+        setCurTelemetry(curSnapshot);
+        setPropTelemetry(propSnapshot);
       }
-
-      if (nowMs - st.lastNarration > 2000) {
-        st.lastNarration = nowMs;
-        const msg = nextHz
-          ? `Approaching ${nextHz.label} in ${Math.max(0, Math.round(nextHz.m - st.sM))} m, safe speed ${safeKmh} km/h, doing ${Math.round(vKmh)} km/h.`
-          : `Section ${sec?.label || ''}, safe speed ${safeKmh} km/h, doing ${Math.round(vKmh)} km/h.`;
+      if (nowMs - simRef.current.lastNarration > 2000) {
+        simRef.current.lastNarration = nowMs;
+        const activeSnap = viewMode === 'proposed' ? propSnapshot : curSnapshot;
+        const msg = activeSnap.nextHazard
+          ? `Approaching ${activeSnap.nextHazard.label} in ${activeSnap.nextHazard.dist_m} m, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`
+          : `Section ${activeSnap.section?.label || ''}, safe speed ${activeSnap.safeKmh} km/h, doing ${activeSnap.vKmh} km/h.`;
         setLiveMsg(msg);
       }
     },
-    [spec, hazards, viewMode, proposedFixes, overrideLimitKmh, prefersReduced]
+    [spec, integrateState, viewMode]
   );
 
   useEffect(() => {
@@ -415,6 +441,8 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
     return () => cancelAnimationFrame(rafId);
   }, [playing, speedMult, stepPhysicsOnce, spec, prefersReduced]);
 
+  const activeTelemetry = viewMode === 'proposed' ? propTelemetry : curTelemetry;
+
   return {
     playing,
     setPlaying,
@@ -424,7 +452,8 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
     setCameraMode,
     zoom,
     setZoom,
-    telemetry,
+    telemetry: activeTelemetry,
+    splitTelemetry: { current: curTelemetry, proposed: propTelemetry },
     simRef,
     liveMsg,
     events,

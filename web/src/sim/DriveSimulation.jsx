@@ -15,7 +15,7 @@ import { EventLog } from './EventLog.jsx';
 import { Scorecard } from './Scorecard.jsx';
 import { AssumptionsDrawer } from './AssumptionsDrawer.jsx';
 
-export function DriveSimulation({ spec, scenarioParams, onChangeScenario, proposedFixes, overrideLimit, onChangeOverrideLimit }) {
+export function DriveSimulation({ spec, scenarioParams, onChangeScenario, proposedFixes, onToggleFix, overrideLimit, onChangeOverrideLimit }) {
   const [layers, setLayers] = useState({
     geometry: true,
     defects: true,
@@ -101,6 +101,8 @@ export function DriveSimulation({ spec, scenarioParams, onChangeScenario, propos
         sim={sim}
         scenarioParams={scenarioParams}
         onChangeScenario={onChangeScenario}
+        proposedFixes={proposedFixes}
+        onToggleFix={onToggleFix}
         layers={layers}
         onToggleLayer={handleToggleLayer}
         overrideLimit={overrideLimit}
@@ -136,7 +138,7 @@ export function DriveSimulation({ spec, scenarioParams, onChangeScenario, propos
       <RiskPanel spec={spec} onJumpSection={handleJumpSection} />
 
       {/* Scorecard & Event Log */}
-      <Scorecard spec={spec} onSendToChat={handleSendToChat} sendingChat={sendingChat} />
+      <Scorecard spec={spec} proposedFixes={proposedFixes} onSendToChat={handleSendToChat} sendingChat={sendingChat} />
       <EventLog events={sim.events} onSeek={sim.resetTo} />
 
       {/* Provenance, Unknowns & Assumptions Drawer */}

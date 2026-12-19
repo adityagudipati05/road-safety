@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { visibleRangeFromSpec } from './useSimulation.js';
+import { resolveFixFlags, visibleRangeFromSpec } from './useSimulation.js';
 
 function readPalette() {
   const cs = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
@@ -36,8 +36,7 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
   const isNight = hour >= 18 || hour < 6;
   const wet = scenario.weather === 'rain' || scenario.season === 'monsoon';
   const weather = scenario.weather || 'clear';
-  const installed = new Set(spec.furniture?.installed || []);
-  const propSet = new Set(proposedFixes);
+  const fixFlags = resolveFixFlags(spec, isProposed, proposedFixes);
 
   // Layer 1: Ground / terrain tint
   ctx.fillStyle = pal.bg;
@@ -77,11 +76,11 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
 
       // Shoulders (above & below carriageway)
       const shBand = 24;
-      ctx.fillStyle = sec.shoulder?.paved || (isProposed && propSet.has('shoulder_paving')) ? pal.border : pal.shoulder;
+      ctx.fillStyle = sec.shoulder?.paved || fixFlags.shoulderPaved ? pal.border : pal.shoulder;
       ctx.fillRect(x0, yMid - roadPxH / 2 - shBand, sw, roadPxH + shBand * 2);
 
       // Surface type colour + HFST
-      const hfstOn = sec.surface?.type === 'bitumen_hfst' || (isProposed && propSet.has('high_friction_surfacing'));
+      const hfstOn = sec.surface?.type === 'bitumen_hfst' || fixFlags.hfst;
       ctx.fillStyle = hfstOn ? pal.orange : sec.surface?.type === 'concrete' ? pal.muted : wet ? pal.border : pal.asphalt;
       ctx.fillRect(x0, yMid - roadPxH / 2, sw, roadPxH);
 
@@ -103,7 +102,7 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
 
   // Layer 4: Center & edge markings + zebra crossing
   if (layers.geometry) {
-    const faded = spec.defects?.markings === 'faded';
+    const faded = spec.defects?.markings === 'faded' && !fixFlags.markings;
     ctx.save();
     ctx.globalAlpha = faded ? 0.45 : 0.95;
     ctx.strokeStyle = pal.gold;
@@ -144,18 +143,20 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
       ctx.ellipse(toX(swPatch.at_m), midY + roadPxH * 0.2, 22, 10, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (const ph of spec.defects?.potholes || []) {
-      if (ph.at_m < winStart || ph.at_m > winEnd) continue;
-      const px = toX(ph.at_m);
-      const py = midY + ph.lane_offset_m * 16;
-      const pr = Math.max(5, Math.min(12, Number(ph.size_cm || 35) / 4.5));
-      ctx.fillStyle = pal.orange;
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = pal.red;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+    if (!fixFlags.patched) {
+      for (const ph of spec.defects?.potholes || []) {
+        if (ph.at_m < winStart || ph.at_m > winEnd) continue;
+        const px = toX(ph.at_m);
+        const py = midY + ph.lane_offset_m * 16;
+        const pr = Math.max(5, Math.min(12, Number(ph.size_cm || 35) / 4.5));
+        ctx.fillStyle = pal.orange;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = pal.red;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
     }
   }
 
@@ -178,13 +179,13 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
   }
 
   // Layer 6: Furniture (studs, chevrons, signs, rumble, lights, camera)
-  const visM = visibleRangeFromSpec(spec, sM, scenario, isProposed);
+  const visM = visibleRangeFromSpec(spec, sM, scenario, isProposed, proposedFixes);
   if (layers.furniture) {
-    const showStuds = isProposed ? propSet.has('solar_studs') || propSet.has('reflective_studs') || installed.has('has_solar_studs') : installed.has('has_solar_studs');
-    const showChevrons = isProposed ? propSet.has('chevrons') || installed.has('has_chevrons') : installed.has('has_chevrons');
-    const showRumble = isProposed ? propSet.has('rumble_strips') || propSet.has('speed_step_ladder') || installed.has('has_rumble_strips') : installed.has('has_rumble_strips');
-    const showSigns = isProposed ? propSet.has('speed_signs_and_curve_warning') || propSet.has('speed_step_ladder') || installed.has('has_speed_signs') : installed.has('has_speed_signs');
-    const showLights = isProposed ? propSet.has('street_lighting_village') || installed.has('street_lit') || spec.lighting_proposed : installed.has('street_lit');
+    const showStuds = fixFlags.studs;
+    const showChevrons = fixFlags.chevrons;
+    const showRumble = fixFlags.rumble;
+    const showSigns = fixFlags.signs;
+    const showLights = fixFlags.lights;
 
     if (showStuds) {
       for (const stSeg of spec.furniture?.studs || []) {
@@ -247,7 +248,7 @@ function drawWorldStrip(ctx, w, h, pal, spec, telemetry, { cameraMode, zoom, lay
     }
 
     if (showLights) {
-      const lights = spec.furniture?.street_lights?.length ? spec.furniture.street_lights : Array.from({ length: Math.ceil(worldLen / 80) }, (_, i) => ({ at_m: i * 80 + 30 }));
+      const lights = spec.furniture?.street_lights?.length ? spec.furniture.street_lights : (spec.furniture?.proposed_street_lights || []);
       for (const lp of lights) {
         if (lp.at_m < winStart || lp.at_m > winEnd) continue;
         const lx = toX(lp.at_m);
@@ -365,7 +366,7 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
     const render = () => {
       const { spec: sp, sim: sm, viewMode: vm, proposedFixes: pf, layers: ly } = latestRef.current;
       const pal = readPalette();
-      const paint = (cv, isProp) => {
+      const paint = (cv, isProp, tel) => {
         if (!cv || !sp) return;
         const w = cv.clientWidth || 800;
         const h = cv.clientHeight || 480;
@@ -376,7 +377,7 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
         }
         const ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawWorldStrip(ctx, w, h, pal, sp, sm.telemetry, {
+        drawWorldStrip(ctx, w, h, pal, sp, tel, {
           cameraMode: sm.cameraMode,
           zoom: sm.zoom,
           layers: ly,
@@ -386,10 +387,10 @@ export function Scene({ spec, sim, viewMode = 'current', proposedFixes = [], lay
         });
       };
       if (vm === 'split') {
-        paint(curCanvasRef.current, false);
-        paint(propCanvasRef.current, true);
+        paint(curCanvasRef.current, false, sm.splitTelemetry?.current || sm.telemetry);
+        paint(propCanvasRef.current, true, sm.splitTelemetry?.proposed || sm.telemetry);
       } else {
-        paint(curCanvasRef.current, vm === 'proposed');
+        paint(curCanvasRef.current, vm === 'proposed', sm.telemetry);
       }
       raf = requestAnimationFrame(render);
     };

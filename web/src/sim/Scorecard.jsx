@@ -2,10 +2,63 @@ import React, { useState } from 'react';
 import { MessageSquare, Printer } from 'lucide-react';
 import { TagChip } from '../components/TagChip.jsx';
 
-export function Scorecard({ spec, onSendToChat, sendingChat }) {
+export function Scorecard({ spec, proposedFixes = [], onSendToChat, sendingChat }) {
   const [sentNote, setSentNote] = useState('');
   const sm = spec?.reference_run?.summary;
+  const curSm = spec?.reference_current?.summary;
+  const propSm = spec?.reference_proposed?.summary;
   if (!sm) return null;
+
+  const activeNames = spec?.active_proposed_names || [];
+  const hasSelectedFixes = proposedFixes.length > 0;
+  const compareRows =
+    curSm && propSm
+      ? [
+          {
+            label: 'Time over safe speed',
+            cur: curSm.pct_time_over_safe_speed,
+            prop: propSm.pct_time_over_safe_speed,
+            unit: '%',
+            higherIsBetter: false,
+          },
+          {
+            label: 'Max overspeed',
+            cur: curSm.max_overspeed_kmh,
+            prop: propSm.max_overspeed_kmh,
+            unit: ' km/h',
+            higherIsBetter: false,
+          },
+          {
+            label: 'Hard brakes',
+            cur: curSm.hard_brake_count,
+            prop: propSm.hard_brake_count,
+            unit: '',
+            higherIsBetter: false,
+          },
+          {
+            label: 'Min stopping margin',
+            cur: curSm.min_stopping_margin_m,
+            prop: propSm.min_stopping_margin_m,
+            unit: ' m',
+            higherIsBetter: true,
+          },
+          {
+            label: 'Near misses',
+            cur: curSm.near_miss_count,
+            prop: propSm.near_miss_count,
+            unit: '',
+            higherIsBetter: false,
+          },
+          {
+            label: 'Curve safe speed',
+            cur: spec.curve_safe_speed_current,
+            prop: spec.curve_safe_speed_proposed,
+            unit: ' km/h',
+            higherIsBetter: true,
+          },
+        ]
+      : [];
+  const anyDiff = compareRows.some((r) => r.cur != null && r.prop != null && Math.abs(Number(r.prop) - Number(r.cur)) > 1e-6);
 
   const handleExport = () => {
     const html = `<html><head><title>Simulation Run Scorecard</title></head><body style="font-family:sans-serif;padding:24px;">
@@ -64,7 +117,7 @@ export function Scorecard({ spec, onSendToChat, sendingChat }) {
         </div>
       </div>
 
-      {sentNote && <div className="text-tealSafe-ink font-semibold">{sentNote}</div>}
+      {sentNote && <div className="font-semibold text-tealSafe-ink">{sentNote}</div>}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {[
@@ -82,6 +135,45 @@ export function Scorecard({ spec, onSendToChat, sendingChat }) {
           </div>
         ))}
       </div>
+
+      {compareRows.length > 0 && (
+        <div className="space-y-2 border-t border-borderTone pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-textPrimary">
+              Before vs After Reference Comparison (Current &rarr; Proposed)
+            </span>
+            <TagChip tag="Assumed" />
+          </div>
+          <div className="text-[11px] text-textSecondary">
+            {hasSelectedFixes
+              ? `Active fixes: ${activeNames.length ? activeNames.join(', ') : proposedFixes.join(', ')}`
+              : 'No fixes selected'}
+            {hasSelectedFixes && !anyDiff ? ' — No measurable physics difference under this scenario.' : ''}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {compareRows.map((row) => {
+              const hasNums = row.cur != null && row.prop != null;
+              const delta = hasNums ? Math.round((Number(row.prop) - Number(row.cur)) * 10) / 10 : 0;
+              const improved = row.higherIsBetter ? delta > 0 : delta < 0;
+              const worsened = row.higherIsBetter ? delta < 0 : delta > 0;
+              const deltaClass = improved ? 'text-tealSafe-ink' : worsened ? 'text-redDanger-ink' : 'text-textMuted';
+              return (
+                <div key={row.label} className="rounded-lg border border-borderTone bg-panelInset p-2">
+                  <div className="text-[10px] text-textSecondary">{row.label}</div>
+                  <div className="mt-0.5 font-semibold text-textPrimary">
+                    {hasNums ? `${row.cur}${row.unit} → ${row.prop}${row.unit}` : 'Straight / n/a'}
+                  </div>
+                  {hasNums && (
+                    <div className={`text-[10px] font-bold ${deltaClass}`}>
+                      {delta === 0 ? '0 change' : `${delta > 0 ? '+' : ''}${delta}${row.unit}`}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

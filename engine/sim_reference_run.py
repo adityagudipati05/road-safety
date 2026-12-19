@@ -34,8 +34,30 @@ def _safe_speed_for(section: Dict[str, Any], scenario: Dict[str, Any], use_propo
     return float(veh_map.get(key, 60))
 
 
-def _visible_range_m(spec: Dict[str, Any], s_m: float, scenario: Dict[str, Any], use_proposed: bool = False) -> float:
+def _proposed_flags(spec: Dict[str, Any], use_proposed: bool, proposed_fixes: List[str] | None) -> Dict[str, bool]:
+    installed = set(spec.get("furniture", {}).get("installed", []))
+    pf = set(proposed_fixes if proposed_fixes is not None else spec.get("scenario", {}).get("proposed_fixes", []))
+    has_prop = use_proposed and bool(pf)
+    return {
+        "lights": ("street_lit" in installed) or (use_proposed and (bool(spec.get("lighting_proposed")) or "street_lighting_village" in pf)),
+        "studs": bool(spec.get("furniture", {}).get("studs_installed")) or (has_prop and bool(pf & {"solar_studs", "reflective_studs", "fog_dust_active_studs_and_close_chevrons", "speed_step_ladder", "glare_anti_glare_and_delineators"})),
+        "signs": ("has_speed_signs" in installed) or (has_prop and bool(pf & {"speed_signs_and_curve_warning", "speed_step_ladder", "village_crossing_calming"})),
+        "chevrons": ("has_chevrons" in installed) or (has_prop and bool(pf & {"chevrons", "fog_dust_active_studs_and_close_chevrons"})),
+        "rumble": ("has_rumble_strips" in installed) or (has_prop and bool(pf & {"rumble_strips", "speed_step_ladder", "village_crossing_calming"})),
+        "hfst": bool(spec.get("hfst_proposed") and use_proposed) or (has_prop and "high_friction_surfacing" in pf),
+        "patched": has_prop and "pothole_patching" in pf,
+    }
+
+
+def _visible_range_m(
+    spec: Dict[str, Any],
+    s_m: float,
+    scenario: Dict[str, Any],
+    use_proposed: bool = False,
+    proposed_fixes: List[str] | None = None,
+) -> float:
     vis = spec.get("visibility", {})
+    flags = _proposed_flags(spec, use_proposed, proposed_fixes)
     weather = scenario.get("weather", "clear")
     season = scenario.get("season", "dry")
     hour = int(scenario.get("hour", 12))
@@ -49,15 +71,13 @@ def _visible_range_m(spec: Dict[str, Any], s_m: float, scenario: Dict[str, Any],
     elif not is_night:
         base = float(vis.get("day_clear", 220))
     else:
-        lit_road = use_proposed and bool(spec.get("lighting_proposed"))
-        if lit_road or any(abs(s_m - lp.get("at_m", -999)) <= 45 for lp in spec.get("furniture", {}).get("street_lights", [])):
+        lights = spec.get("furniture", {}).get("street_lights") or []
+        if flags["lights"] or any(abs(s_m - lp.get("at_m", -999)) <= 45 for lp in lights):
             base = float(vis.get("lit_m", 120))
         else:
             hb = vis.get("headlight_m", {})
             base = float(hb.get("rain", 40) if wet else hb.get("dry", 60))
-        # Studs extend visual guidance ahead on unlit nights
-        has_studs = use_proposed or bool(spec.get("furniture", {}).get("studs_installed"))
-        if has_studs and weather not in ("fog", "dust"):
+        if flags["studs"] and weather not in ("fog", "dust"):
             base = max(base, float(vis.get("stud_guidance_m", 90)))
 
     # Glare zone reduction on blind crest at night
@@ -86,29 +106,29 @@ def run_reference_simulation(
     drv = spec.get("driver_profiles", {}).get(scenario.get("driver", "compliant"), {})
     spd_factor = float(drv.get("speed_factor", 1.0))
 
+    flags = _proposed_flags(spec, use_proposed, proposed_fixes)
     dt = float(phys.get("dt_reference_s", 0.05))
     g = float(phys.get("gravity_mps2", 9.81))
     wet = scenario.get("weather") == "rain" or scenario.get("season") == "monsoon"
     f_eff = float(phys["friction"]["wet"] if wet else phys["friction"]["dry"])
-    if use_proposed and ("high_friction_surfacing" in (proposed_fixes or []) or spec.get("hfst_proposed")):
+    if flags["hfst"]:
         f_eff += float(phys.get("hfst_wet_friction_bonus", 0.04)) if wet else 0.01
-    if (spec.get("defects", {}).get("potholes_per_km") or 0) >= 4 and wet:
+    if (spec.get("defects", {}).get("potholes_per_km") or 0) >= 4 and wet and not flags["patched"]:
         f_eff = max(0.06, f_eff - float(phys.get("wet_defect_friction_penalty", 0.02)))
 
     comfort_a = float(phys["decel_mps2"]["wet"] if wet else phys["decel_mps2"]["dry"])
     is_night = int(scenario.get("hour", 12)) >= 18 or int(scenario.get("hour", 12)) < 6
-    unlit = not (any(spec.get("furniture", {}).get("street_lights", [])) or (use_proposed and spec.get("lighting_proposed")))
+    unlit = not (any(spec.get("furniture", {}).get("street_lights", [])) or flags["lights"])
     tr = float(phys["reaction_s"]["unlit"] if (is_night and unlit) else phys["reaction_s"]["lit"])
 
-    posted_limit = float(override_limit_kmh if override_limit_kmh is not None else spec["posted_speed_limit_kmh"])
-    installed_set = set(spec.get("furniture", {}).get("installed", []))
-    has_signs = use_proposed or ("has_speed_signs" in installed_set) or ("speed_signs_and_curve_warning" in (proposed_fixes or []))
+    posted_limit = float(override_limit_kmh if (use_proposed and override_limit_kmh is not None) else spec["posted_speed_limit_kmh"])
+    has_signs = flags["signs"]
 
     # Enforcement camera effect
     cam = spec.get("furniture", {}).get("camera")
     cam_red = float(spec.get("enforcement_cfg", {}).get("camera_overspeed_reduction", 0.65)) if cam else 0.0
 
-    potholes = sorted(spec.get("defects", {}).get("potholes", []), key=lambda x: x["at_m"])
+    potholes = [] if flags["patched"] else sorted(spec.get("defects", {}).get("potholes", []), key=lambda x: x["at_m"])
     pothole_idx = 0
     in_peak = any(w.get("in_peak") for w in spec.get("road_users", {}).get("village_windows", []))
 
@@ -143,26 +163,26 @@ def run_reference_simulation(
         sec = _section_at(sections, s_m)
         safe_kmh = _safe_speed_for(sec, scenario, use_proposed=use_proposed)
         v_kmh = v_ms * 3.6
-        vis_m = _visible_range_m(spec, s_m, scenario, use_proposed=use_proposed)
+        vis_m = _visible_range_m(spec, s_m, scenario, use_proposed=use_proposed, proposed_fixes=proposed_fixes)
 
-        # Target speed selection (compliant follows advance ladder; unsigned holds limit until reveal)
+        # Target speed selection (with advance warning signs/ladder driver slows early; without them driver holds speed until reveal range)
         target_kmh = posted_limit * spd_factor
         if cam and abs(s_m - cam["at_m"]) <= cam.get("half_len_m", 120):
             target_kmh = posted_limit + (target_kmh - posted_limit) * (1.0 - cam_red)
 
-        # Look ahead for hazardous curve/village section
-        look_horizon = 260.0 if (has_signs and scenario.get("driver", "compliant") == "compliant") else vis_m
+        look_horizon = 260.0 if has_signs else vis_m
         ahead_target = target_kmh
         for cand in sections:
             dist_to = cand["start_m"] - s_m
             if -20.0 <= dist_to <= look_horizon and cand["type"] in ("curve", "village"):
                 c_safe = _safe_speed_for(cand, scenario, use_proposed=use_proposed)
-                if has_signs or scenario.get("driver") == "compliant" or dist_to <= vis_m:
+                if has_signs or dist_to <= vis_m:
                     req_ms = math.sqrt(max(0.0, (c_safe / 3.6) ** 2 + 2.0 * comfort_a * max(0.0, dist_to - v_ms * tr * 0.4)))
                     ahead_target = min(ahead_target, req_ms * 3.6)
-        # Keep inside current section target if compliant & signs present
-        if has_signs or scenario.get("driver") == "compliant":
-            ahead_target = min(ahead_target, safe_kmh * (1.0 if scenario.get("driver") == "compliant" else 1.08))
+        if has_signs and sec.get("type") in ("curve", "village"):
+            ahead_target = min(ahead_target, safe_kmh)
+        elif not has_signs and sec.get("type") in ("curve", "village") and (s_m - sec.get("start_m", 0)) >= vis_m * 0.3:
+            ahead_target = min(ahead_target, safe_kmh)
 
         desired_ms = ahead_target / 3.6
         dv = desired_ms - v_ms

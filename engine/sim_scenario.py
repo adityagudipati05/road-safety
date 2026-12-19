@@ -403,17 +403,17 @@ def build_simulation_spec(
     signs = [{"at_m": 60, "limit_kmh": int(round(posted_kmh)), "kind": "posted_limit"}]
     for sec in sections:
         if sec["type"] == "curve":
-            span = max(30, sec["end_m"] - sec["start_m"])
-            step = 20 if road.get("fog_dust_corridor") else 32
+            step = 20 if (road.get("fog_dust_corridor") or "fog_dust_active_studs_and_close_chevrons" in scenario.get("proposed_fixes", [])) else 32
             chevrons.extend({"at_m": m} for m in range(sec["start_m"] + 15, sec["end_m"] - 10, step))
-            if sec["start_m"] >= 100:
-                rumble.append({"at_m": sec["start_m"] - 95, "len_m": 25})
-                signs.append({"at_m": sec["start_m"] - 180 if sec["start_m"] >= 200 else 25, "limit_kmh": ladders[0]["target_kmh"] if ladders else int(round(posted_kmh)), "kind": "curve_warning"})
+            if sec["start_m"] >= 60:
+                rumble.append({"at_m": max(15, sec["start_m"] - 95), "len_m": 25})
+                signs.append({"at_m": max(20, sec["start_m"] - 180), "limit_kmh": ladders[0]["target_kmh"] if ladders else int(round(posted_kmh)), "kind": "curve_warning"})
         elif sec["type"] == "village":
             rumble.append({"at_m": max(20, sec["start_m"] - 50), "len_m": 20})
             signs.append({"at_m": max(15, sec["start_m"] - 90), "limit_kmh": 40, "kind": "village_crossing"})
 
-    street_lights = [{"at_m": m} for m in range(40, sim_len_m, 70)] if road.get("street_lit") else []
+    proposed_street_lights = [{"at_m": m} for m in range(40, sim_len_m, 70)]
+    street_lights = proposed_street_lights if road.get("street_lit") else []
     jct_cnt = int(road.get("junction_count") or 0)
     junctions = [{"at_m": int(round((i + 1) * sim_len_m / (jct_cnt + 1))), "label": f"Junction {i + 1}"} for i in range(jct_cnt)]
     enf_type = fields.get("enforcement_type", {}).get("value")
@@ -524,6 +524,7 @@ def build_simulation_spec(
             "signs": signs,
             "rumble": rumble,
             "street_lights": street_lights,
+            "proposed_street_lights": proposed_street_lights,
             "junctions": junctions,
             "camera": camera,
             "proposed": proposed_items,
@@ -581,7 +582,7 @@ def build_simulation_spec(
         },
         "driver_profiles": sim_cfg.get("driver_profiles", {}),
         "enforcement_cfg": sim_cfg.get("enforcement", {}),
-        "lighting_proposed": scenario.get("lighting_proposed", False),
+        "lighting_proposed": bool(scenario.get("lighting_proposed") or "street_lighting_village" in scenario.get("proposed_fixes", [])),
         "hfst_proposed": "high_friction_surfacing" in scenario.get("proposed_fixes", []),
         "scenario": scenario,
         "risk": {
@@ -625,10 +626,39 @@ def build_simulation_spec(
         ],
     }
 
-    spec["reference_run"] = run_reference_simulation(
+    ref_current = run_reference_simulation(
         spec,
-        use_proposed=(scenario["view"] == "proposed"),
-        proposed_fixes=scenario.get("proposed_fixes"),
-        override_limit_kmh=scenario.get("override_limit_kmh"),
+        use_proposed=False,
+        proposed_fixes=[],
+        override_limit_kmh=None,
     )
+    prop_fixes_active = list(scenario.get("proposed_fixes") or [])
+    ref_proposed = (
+        run_reference_simulation(
+            spec,
+            use_proposed=True,
+            proposed_fixes=prop_fixes_active,
+            override_limit_kmh=scenario.get("override_limit_kmh"),
+        )
+        if (prop_fixes_active or scenario.get("override_limit_kmh") is not None or scenario.get("lighting_proposed"))
+        else ref_current
+    )
+
+    curve_sec_first = next((s for s in sections if s["type"] == "curve"), None)
+    curve_safe_current = None
+    curve_safe_proposed = None
+    if curve_sec_first:
+        w = scenario.get("weather", "clear")
+        s_mode = scenario.get("season", "dry")
+        cond_key = w if w in ("fog", "dust") else (("wet_" if (w == "rain" or s_mode == "monsoon") else "dry_") + ("night" if is_night else "day"))
+        curve_safe_current = (curve_sec_first.get("safe_speed", {}).get(veh) or curve_sec_first.get("safe_speed", {}).get("car") or {}).get(cond_key)
+        curve_safe_proposed = (curve_sec_first.get("safe_speed_proposed", {}).get(veh) or curve_sec_first.get("safe_speed_proposed", {}).get("car") or {}).get(cond_key)
+
+    prop_lookup = {fx["id"]: fx["name"] for fx in proposed_items}
+    spec["reference_current"] = ref_current
+    spec["reference_proposed"] = ref_proposed
+    spec["reference_run"] = ref_proposed if scenario["view"] == "proposed" else ref_current
+    spec["curve_safe_speed_current"] = curve_safe_current
+    spec["curve_safe_speed_proposed"] = curve_safe_proposed
+    spec["active_proposed_names"] = [prop_lookup.get(fid, fid) for fid in prop_fixes_active]
     return spec

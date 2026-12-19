@@ -1,12 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { NeedMissingNotice } from '../components/NeedMissingNotice.jsx';
 import { DriveSimulation } from '../sim/DriveSimulation.jsx';
 
+function fixesFromWhatIf(edits) {
+  if (!edits || !Object.keys(edits).length) return [];
+  const ids = [];
+  if (edits.street_lit) ids.push('street_lighting_village');
+  if (edits.has_chevrons) ids.push('chevrons');
+  if (edits.has_solar_studs) ids.push('solar_studs');
+  if (edits.has_rumble_strips) ids.push('rumble_strips');
+  if (edits.has_speed_signs) ids.push('speed_signs_and_curve_warning');
+  if (edits.surface_type === 'bitumen_hfst') ids.push('high_friction_surfacing');
+  if (edits.shoulder_paved) ids.push('shoulder_paving');
+  return ids;
+}
+
 export function SimulationTab() {
-  const { activeCaseId, activeCase, readiness, selectCase } = useCaseContext();
+  const { activeCaseId, activeCase, activeResult, readiness, selectCase } = useCaseContext();
   const [searchParams] = useSearchParams();
   const [spec, setSpec] = useState(null);
   const [error, setError] = useState('');
@@ -20,6 +33,7 @@ export function SimulationTab() {
   });
   const [proposedFixes, setProposedFixes] = useState([]);
   const [overrideLimit, setOverrideLimit] = useState(null);
+  const initCaseRef = useRef(null);
 
   const queryCase = searchParams.get('case');
   useEffect(() => {
@@ -31,18 +45,25 @@ export function SimulationTab() {
   const gateStatus = readiness?.simulation?.status || 'locked';
   const missingFields = readiness?.simulation?.missing_hard || ['posted speed limit', 'curve radius or all straight'];
 
-  // Reset per-case proposed fixes & scenario overrides when case changes unless deep-linked
+  // Initialize proposedFixes from whatif_edits (if specified) or all recommended_fixes for this case
   useEffect(() => {
-    if (!activeCaseId) return;
-    setProposedFixes(
-      Object.keys(activeCase?.whatif_edits || {}).length
-        ? activeCase.whatif_edits.street_lit
-          ? ['street_lighting_village', 'chevrons', 'solar_studs', 'speed_signs_and_curve_warning']
-          : []
-        : []
-    );
-    setOverrideLimit(activeCase?.whatif_edits?.posted_speed_limit_kmh ?? null);
-  }, [activeCaseId, activeCase?.whatif_edits]);
+    if (!activeCaseId || gateStatus === 'locked') {
+      initCaseRef.current = null;
+      return;
+    }
+    const recIds = (activeResult?.twin?.fixes?.recommended_fixes || []).map((f) => f.id);
+    const wiIds = fixesFromWhatIf(activeCase?.whatif_edits);
+    if (initCaseRef.current !== activeCaseId) {
+      if (wiIds.length > 0) {
+        initCaseRef.current = activeCaseId;
+        setProposedFixes(wiIds);
+      } else if (recIds.length > 0) {
+        initCaseRef.current = activeCaseId;
+        setProposedFixes(recIds);
+      }
+      setOverrideLimit(activeCase?.whatif_edits?.posted_speed_limit_kmh ?? null);
+    }
+  }, [activeCaseId, gateStatus, activeResult?.twin?.fixes?.recommended_fixes, activeCase?.whatif_edits]);
 
   useEffect(() => {
     if (!activeCaseId || gateStatus === 'locked') {
@@ -60,6 +81,10 @@ export function SimulationTab() {
         })
         .then((res) => {
           if (!alive) return;
+          if (initCaseRef.current !== activeCaseId && (res.furniture?.proposed || []).length > 0) {
+            initCaseRef.current = activeCaseId;
+            setProposedFixes(res.furniture.proposed.map((f) => f.id));
+          }
           setSpec(res);
           setError('');
         })
@@ -81,6 +106,10 @@ export function SimulationTab() {
     return <div className="p-4 text-xs text-textSecondary">Loading scenario simulation...</div>;
   }
 
+  const handleToggleFix = (fixId) => {
+    setProposedFixes((prev) => (prev.includes(fixId) ? prev.filter((x) => x !== fixId) : [...prev, fixId]));
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -97,6 +126,7 @@ export function SimulationTab() {
         scenarioParams={scenarioParams}
         onChangeScenario={setScenarioParams}
         proposedFixes={proposedFixes}
+        onToggleFix={handleToggleFix}
         overrideLimit={overrideLimit}
         onChangeOverrideLimit={setOverrideLimit}
       />

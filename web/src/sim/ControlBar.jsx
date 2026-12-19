@@ -7,6 +7,8 @@ export function ControlBar({
   sim,
   scenarioParams,
   onChangeScenario,
+  proposedFixes = [],
+  onToggleFix,
   layers,
   onToggleLayer,
   overrideLimit,
@@ -236,20 +238,45 @@ export function ControlBar({
         </label>
       </div>
 
-      {/* Conditions Provenance Strip + School/Market peak marker note */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-textSecondary">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-textPrimary">Conditions used:</span>
-          <span>Vehicle: {sc.vehicle} <TagChip tag={src.vehicle || 'Unspecified'} /></span>
-          <span>Time: {sc.hour}:00 <TagChip tag={src.hour || 'Unspecified'} /></span>
-          <span>Weather: {sc.weather} <TagChip tag={src.weather || 'Unspecified'} /></span>
-          <span>Season: {sc.season} <TagChip tag={src.season || 'Unspecified'} /></span>
-          {spec?.furniture?.camera && <span className="text-violetSim-ink">Camera enforcement zone active</span>}
+      {/* Conditions Provenance Strip + Proposed Fix Toggles */}
+      <div className="space-y-2 border-t border-borderTone pt-2 text-[11px] text-textSecondary">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-textPrimary">Conditions used:</span>
+            <span>Vehicle: {sc.vehicle} <TagChip tag={src.vehicle || 'Unspecified'} /></span>
+            <span>Time: {sc.hour}:00 <TagChip tag={src.hour || 'Unspecified'} /></span>
+            <span>Weather: {sc.weather} <TagChip tag={src.weather || 'Unspecified'} /></span>
+            <span>Season: {sc.season} <TagChip tag={src.season || 'Unspecified'} /></span>
+            {spec?.furniture?.camera && <span className="text-violetSim-ink">Camera enforcement zone active</span>}
+          </div>
+          {windows.length > 0 && (
+            <span data-testid="sim-F18-village" className={windows.some((w) => w.in_peak) ? 'font-semibold text-orangeAccent-ink' : 'text-textMuted'}>
+              Peak windows: {windows.map((w) => `${w.label} (${w.start_hour}-${w.end_hour}h -> ${w.suggested_speed_kmh} km/h)`).join(' · ')}
+            </span>
+          )}
         </div>
-        {windows.length > 0 && (
-          <span data-testid="sim-F18-village" className={windows.some((w) => w.in_peak) ? 'font-semibold text-orangeAccent-ink' : 'text-textMuted'}>
-            Peak windows: {windows.map((w) => `${w.label} (${w.start_hour}-${w.end_hour}h -> ${w.suggested_speed_kmh} km/h)`).join(' · ')}
-          </span>
+
+        {(spec?.furniture?.proposed || []).length > 0 && onToggleFix && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-textPrimary">Proposed fixes:</span>
+            {(spec.furniture.proposed || []).map((fx) => {
+              const on = proposedFixes.includes(fx.id);
+              return (
+                <button
+                  key={fx.id}
+                  type="button"
+                  onClick={() => onToggleFix(fx.id)}
+                  aria-pressed={on}
+                  className={`rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${
+                    on ? 'border-gold bg-gold font-semibold text-bg' : 'border-borderStrong bg-panelInset text-textSecondary hover:border-gold-line'
+                  }`}
+                >
+                  {fx.name}
+                </button>
+              );
+            })}
+            <TagChip tag="Assumed" />
+          </div>
         )}
       </div>
 

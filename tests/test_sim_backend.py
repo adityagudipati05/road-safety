@@ -102,3 +102,31 @@ def test_unknown_radius_spec_and_api_gating():
         assert body["case_radius_m"] is None
         assert not any(s["type"] == "curve" for s in body["sections"])
         assert body["reference_run"]["summary"]["distance_m"] == 2000
+
+
+def test_proposed_run_differs_from_current_on_night_car_curve():
+    txt = (
+        "NH two-lane 7 m near Karimnagar, Telangana. 1.5 km, plain terrain. "
+        "Curve radius 150 m, 4% superelevation. No street lights. Speed limit 80 km/h. 1 crash last year."
+    )
+    parsed = parse_road_text(txt)
+    case = _apply_extracted_to_case(new_empty_case("en"), parsed)
+    res = run_case(case)
+    fixes = [fx["id"] for fx in res["twin"]["fixes"]["recommended_fixes"]]
+    assert fixes, "Expected recommender fixes on unlit sharp bend"
+
+    spec = build_simulation_spec(
+        res["case"],
+        res,
+        {"vehicle": "car", "hour": 22, "weather": "clear", "proposed_fixes": fixes},
+    )
+    cur = spec["reference_current"]["summary"]
+    prop = spec["reference_proposed"]["summary"]
+    assert spec["active_proposed_names"]
+    assert (
+        prop["pct_time_over_safe_speed"] != cur["pct_time_over_safe_speed"]
+        or prop["min_stopping_margin_m"] != cur["min_stopping_margin_m"]
+        or prop["hard_brake_count"] != cur["hard_brake_count"]
+    )
+    assert prop["min_stopping_margin_m"] > cur["min_stopping_margin_m"]
+    assert prop["hard_brake_count"] <= cur["hard_brake_count"]
