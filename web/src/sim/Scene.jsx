@@ -327,30 +327,10 @@ function drawWorldStrip(
     }
   }
 
-  // Layer 9 & 10: Visibility cone, Ghost comparison marker & Ego vehicle
+  // Layer 9 & 10: Visibility cone & Ego vehicle
   const veh = scenario.vehicle || 'car';
   const vehLen = veh === 'truck' ? 32 : veh === 'tractor' ? 24 : veh === 'two_wheeler' ? 16 : 24;
   const vehWid = veh === 'two_wheeler' ? 9 : 14;
-
-  // Faint ghost marker of the comparison run's car when in window
-  if (showGhost) {
-    const otherTel = isProposed ? curTelemetry : propTelemetry;
-    if (otherTel && otherTel.sM >= winStart - 5 && otherTel.sM <= winEnd + 5) {
-      const gx = toX(otherTel.sM);
-      const gy = midY + roadPxH * 0.18 + (otherTel.swerveOffsetM || 0) * 14;
-      ctx.save();
-      ctx.globalAlpha = 0.45;
-      ctx.strokeStyle = isProposed ? pal.red : pal.teal;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(gx - vehLen / 2, gy - vehWid / 2, vehLen, vehWid);
-      ctx.setLineDash([]);
-      ctx.fillStyle = isProposed ? pal.red : pal.teal;
-      ctx.font = '600 9px sans-serif';
-      ctx.fillText(isProposed ? 'Before' : 'After', gx - 14, gy + vehWid + 9);
-      ctx.restore();
-    }
-  }
 
   const carInView = sM >= winStart - 10 && sM <= winEnd + 10;
   const carX = toX(sM);
@@ -382,20 +362,6 @@ function drawWorldStrip(
     ctx.fillStyle = pal.text;
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText(`${telemetry.vKmh || 0} km/h`, carX - 18, carY - 14);
-  }
-
-  // Layer 11: SHAP reason & violation flag annotations
-  if (layers.annotations) {
-    for (const sec of spec.sections || []) {
-      if (sec.limit_exceeds_safe && sec.end_m >= winStart && sec.start_m <= winEnd) {
-        const fx = toX(sec.start_m + 20);
-        ctx.fillStyle = pal.redSoft;
-        ctx.fillRect(fx, 10, 185, 22);
-        ctx.fillStyle = pal.red;
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('Limit > curve safe speed', fx + 8, 25);
-      }
-    }
   }
 }
 
