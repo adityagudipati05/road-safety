@@ -34,7 +34,7 @@ def _resolve_dot(obj, path: str):
 def test_sim_feature_coverage_matrix_and_frontend_testids():
     cfg = yaml.safe_load((ROOT / "config" / "sim_feature_matrix.yaml").read_text(encoding="utf-8"))
     features = cfg["features"]
-    assert len(features) == 30
+    assert len(features) == 28
 
     sim_text = "\n".join(
         p.read_text(encoding="utf-8", errors="ignore")

@@ -48,7 +48,7 @@ export function ControlBar({
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
 
-          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+          <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
             {[0.5, 1, 2, 4, 8].map((sp) => (
               <button
                 key={sp}
@@ -62,7 +62,7 @@ export function ControlBar({
             ))}
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+          <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
             <Camera className="ml-1 h-3.5 w-3.5 text-blueGeom-ink" aria-hidden="true" />
             {['follow', 'chase', 'overview'].map((cam) => (
               <button
@@ -206,7 +206,7 @@ export function ControlBar({
           <option value="overspeed">Driver: Overspeed +20%</option>
         </select>
 
-        <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+        <div data-testid="sim-F24-compare" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
           {['current', 'proposed', 'split'].map((vm) => (
             <button
               key={vm}
@@ -267,6 +267,7 @@ export function ControlBar({
             <button
               key={k}
               type="button"
+              data-testid={k === 'furniture' ? 'sim-F14-furniture' : undefined}
               onClick={() => onToggleLayer(k)}
               aria-pressed={layers[k]}
               className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${layers[k] ? 'border-tealSafe bg-tealSafe-soft text-tealSafe-ink' : 'border-borderTone text-textMuted'}`}

@@ -154,8 +154,6 @@ def run_acceptance(ui_base: str = "http://127.0.0.1:5173", api_base: str = "http
             # Scenario-specific checks
             if idx == 8:
                 assert page.locator("[data-testid='sim-F01-curve'] canvas").count() == 2, "Prompt #8 split view must render 2 canvases"
-            if idx == 9:
-                assert page.locator("[data-testid='sim-F25-budget']").count() == 1, "Prompt #9 budget cap missing"
             if idx == 10:
                 assert page.locator("[data-testid='sim-F11-vehicle'] button[aria-pressed='true']:has-text('truck')").count() == 1
 

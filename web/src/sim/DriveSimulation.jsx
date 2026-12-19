@@ -11,12 +11,11 @@ import { LadderStrip } from './LadderStrip.jsx';
 import { StoppingBar } from './StoppingBar.jsx';
 import { FrictionCircle } from './FrictionCircle.jsx';
 import { RiskPanel } from './RiskPanel.jsx';
-import { FixPanel } from './FixPanel.jsx';
 import { EventLog } from './EventLog.jsx';
 import { Scorecard } from './Scorecard.jsx';
 import { AssumptionsDrawer } from './AssumptionsDrawer.jsx';
 
-export function DriveSimulation({ spec, scenarioParams, onChangeScenario, proposedFixes, onToggleFix, overrideLimit, onChangeOverrideLimit }) {
+export function DriveSimulation({ spec, scenarioParams, onChangeScenario, proposedFixes, overrideLimit, onChangeOverrideLimit }) {
   const [layers, setLayers] = useState({
     geometry: true,
     defects: true,
@@ -133,11 +132,8 @@ export function DriveSimulation({ spec, scenarioParams, onChangeScenario, propos
       {/* Numbers Row: Default 8 HUD cards (+4 expander) */}
       <Hud spec={spec} telemetry={sim.telemetry} />
 
-      {/* Analysis Row: Risk/Severity + Fixes/Comparison */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <RiskPanel spec={spec} onJumpSection={handleJumpSection} />
-        <FixPanel spec={spec} proposedFixes={proposedFixes} onToggleFix={onToggleFix} />
-      </div>
+      {/* Risk & Scenario Severity */}
+      <RiskPanel spec={spec} onJumpSection={handleJumpSection} />
 
       {/* Scorecard & Event Log */}
       <Scorecard spec={spec} onSendToChat={handleSendToChat} sendingChat={sendingChat} />

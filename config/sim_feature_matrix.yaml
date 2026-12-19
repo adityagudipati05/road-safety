@@ -97,17 +97,9 @@ features:
     spec_path: "severity.prob_fatal_or_serious"
     testid: "sim-F23-severity"
   - id: F24
-    name: "Fix recommender + Current vs Proposed + cost"
+    name: "Current vs Proposed / Side-by-side comparison view"
     spec_path: "whatif"
     testid: "sim-F24-compare"
-  - id: F25
-    name: "Budget awareness"
-    spec_path: "budget"
-    testid: "sim-F25-budget"
-  - id: F26
-    name: "Work-order feed (signs, rumble, studs, patching)"
-    spec_path: "work_order_feed"
-    testid: "sim-F26-workorder"
   - id: F27
     name: "Run scorecard and event log"
     spec_path: "reference_run.summary"

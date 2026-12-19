@@ -81,10 +81,6 @@ export function SimulationTab() {
     return <div className="p-4 text-xs text-textSecondary">Loading scenario simulation...</div>;
   }
 
-  const handleToggleFix = (fixId) => {
-    setProposedFixes((prev) => (prev.includes(fixId) ? prev.filter((x) => x !== fixId) : [...prev, fixId]));
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -101,7 +97,6 @@ export function SimulationTab() {
         scenarioParams={scenarioParams}
         onChangeScenario={setScenarioParams}
         proposedFixes={proposedFixes}
-        onToggleFix={handleToggleFix}
         overrideLimit={overrideLimit}
         onChangeOverrideLimit={setOverrideLimit}
       />
