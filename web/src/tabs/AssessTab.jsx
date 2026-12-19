@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, CloudRain, Gauge, Send, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, CloudRain, Gauge, Play, Send, Sparkles } from 'lucide-react';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { TagChip } from '../components/TagChip.jsx';
 import { useChat } from '../hooks/useChat.js';
@@ -29,10 +30,12 @@ function buildWhySentence(result) {
 export function AssessTab() {
   const {
     health,
+    activeCaseId,
     activeResult,
     messages,
     nextQuestions,
     warnings,
+    scenarioPatch,
     draftPrompt,
     setDraftPrompt,
   } = useCaseContext();
@@ -187,6 +190,20 @@ export function AssessTab() {
                     >
                       Route: M-{activeResult.variant_used}
                     </span>
+                    {activeCaseId && (
+                      <Link
+                        to={`/simulation?${new URLSearchParams({
+                          case: activeCaseId,
+                          ...(scenarioPatch?.vehicle ? { vehicle: scenarioPatch.vehicle } : {}),
+                          ...(scenarioPatch?.hour != null ? { hour: String(scenarioPatch.hour) } : {}),
+                          ...(scenarioPatch?.weather ? { weather: scenarioPatch.weather } : {}),
+                        }).toString()}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-blueGeom bg-blueGeom-soft px-2.5 py-0.5 text-xs font-semibold text-blueGeom-ink hover:opacity-85"
+                      >
+                        <Play className="h-3 w-3" aria-hidden="true" />
+                        <span>Open in Simulation</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
 

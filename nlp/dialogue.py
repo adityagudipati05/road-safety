@@ -82,6 +82,61 @@ def process_chat_turn(
     ext = extract_from_message(message, pending_field=active_case.get("pending_field"), use_llm=use_llm)
     intent = ext["intent"]
 
+    def _build_scenario_patch(msg: str, fld_map: Dict[str, Any]) -> tuple[Dict[str, Any] | None, bool]:
+        mlow = msg.lower()
+        patch: Dict[str, Any] = {}
+        ev = fld_map.get("eval_primary_vehicle", {}).get("value")
+        el = fld_map.get("eval_light", {}).get("value")
+        ew = fld_map.get("eval_weather", {}).get("value")
+        if ev:
+            patch["vehicle"] = "tractor" if ev == "tractor_or_slow" else ("truck" if ev == "bus" else ev)
+        if el:
+            patch["hour"] = 22 if el == "night" else (18 if el == "dawn_dusk" else 11)
+        if ew:
+            patch["weather"] = ew
+            if ew == "rain":
+                patch["season"] = "monsoon"
+        wants_sim = any(p in mlow for p in ("simulation", "simulate", "show it ", "switch to ", "monsoon version", "school time"))
+        if wants_sim:
+            if any(w in mlow for w in ("truck", "heavy vehicle")):
+                patch["vehicle"] = "truck"
+            elif any(w in mlow for w in ("two-wheeler", "two wheeler", "bike")):
+                patch["vehicle"] = "two_wheeler"
+            elif "tractor" in mlow:
+                patch["vehicle"] = "tractor"
+            elif "car" in mlow:
+                patch["vehicle"] = "car"
+            if "night" in mlow:
+                patch["hour"] = 22
+            elif "school time" in mlow or "morning" in mlow:
+                patch["hour"] = 9
+            elif "day" in mlow:
+                patch["hour"] = 11
+            if "rain" in mlow or "monsoon" in mlow:
+                patch["weather"] = "rain"
+                patch["season"] = "monsoon"
+            elif "fog" in mlow:
+                patch["weather"] = "fog"
+            elif "dust" in mlow:
+                patch["weather"] = "dust"
+        return (patch or None), wants_sim
+
+    scenario_patch, wants_sim_nav = _build_scenario_patch(message, ext.get("fields", {}))
+    if wants_sim_nav and not ext.get("fields") and not ext.get("whatif_edits") and results_map.get(active_id, {}).get("scored"):
+        prev_res = results_map[active_id]
+        desc = ", ".join(f"{k}={v}" for k, v in (scenario_patch or {}).items()) or "current scenario"
+        return {
+            "active_case_id": active_id,
+            "intent": "simulation",
+            "case": active_case,
+            "result": prev_res,
+            "scenario_patch": scenario_patch,
+            "open_simulation": True,
+            "assistant_text": f"Opened the simulation for: {desc}.",
+            "next_questions": prev_res.get("next_questions", []),
+            "warnings": ext["warnings"],
+        }
+
     # Handle new stretch / reset
     if intent == "new_stretch":
         c_new = new_empty_case(language=ext["language"])
@@ -232,6 +287,9 @@ def process_chat_turn(
     else:
         txt = compose_reply(intent, new_res["case"], new_res, diff=diff, budget_res=b_res, warnings=ext["warnings"], use_llm=use_llm)
 
+    if scenario_patch:
+        txt = f"{txt} Opened simulation settings: {', '.join(f'{k}={v}' for k, v in scenario_patch.items())}."
+
     return {
         "active_case_id": active_id,
         "intent": intent,
@@ -241,6 +299,8 @@ def process_chat_turn(
         "whatif": wi_res,
         "whatif_edits": dict(whatif_edits_map) if whatif_edits_map else None,
         "budget": b_res,
+        "scenario_patch": scenario_patch,
+        "open_simulation": bool(scenario_patch and new_res.get("scored")),
         "assistant_text": txt,
         "next_questions": new_res.get("next_questions", []),
         "warnings": ext["warnings"],

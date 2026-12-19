@@ -14,7 +14,7 @@ export const NAV_TABS = [
   {
     to: '/simulation',
     label: 'Simulation',
-    subtitle: 'Live 600 m Drive & Stopping Distance',
+    subtitle: 'Live Corridor Drive & Stopping Distance',
     icon: Car,
     activeClass: 'border-blueGeom text-blueGeom-ink bg-blueGeom-soft',
   },

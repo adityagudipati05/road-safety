@@ -160,6 +160,28 @@ export const api = {
       'case_segments'
     );
   },
+  async getCaseSimulation(caseId, params = {}) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+    }
+    const qs = q.toString();
+    return assertKeys(
+      await request(`/case/${encodeURIComponent(caseId)}/simulation${qs ? `?${qs}` : ''}`),
+      ['status', 'world', 'sections', 'scenario', 'reference_run'],
+      'case_simulation'
+    );
+  },
+  async runCaseSimulation(caseId, payload = {}) {
+    return assertKeys(
+      await request(`/case/${encodeURIComponent(caseId)}/simulation/run`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+      ['summary', 'events'],
+      'run_case_simulation'
+    );
+  },
 
   // ── Shared Model Lab / Config Endpoints ──
   async predictSeverity(payload) {

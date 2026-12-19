@@ -15,6 +15,8 @@ from engine.case_runner import _load_registry_and_models, run_case
 from engine.decel_ladder import build_speed_step_ladder
 from engine.readiness import compute_intake_progress, evaluate_tab_readiness, requires_tab
 from engine.safe_speed import compute_safe_speed_profile
+from engine.sim_reference_run import run_reference_simulation
+from engine.sim_scenario import build_simulation_spec
 from engine.stud_planner import compute_stud_plan
 from engine.surface_rules import recommend_surfaces
 from engine.whatif import run_whatif_simulation
@@ -68,6 +70,19 @@ class SessionBudgetRequest(BaseModel):
     budget_inr: float = Field(..., gt=0)
     focus: str = Field("overall", pattern="^(overall|vru|night|monsoon)$")
     mode: str = Field("dry", pattern="^(dry|monsoon)$")
+
+
+class SimulationRunRequest(BaseModel):
+    vehicle: Optional[str] = None
+    hour: Optional[int] = Field(None, ge=0, le=23)
+    weather: Optional[str] = None
+    season: Optional[str] = None
+    driver: Optional[str] = None
+    lighting_proposed: Optional[bool] = False
+    proposed_fixes: List[str] = Field(default_factory=list)
+    override_limit_kmh: Optional[float] = Field(None, ge=20, le=120)
+    use_proposed: bool = False
+    post_to_chat: bool = False
 
 
 def _ensure_artifacts_ready():
@@ -399,6 +414,126 @@ def post_case_whatif(case_id: str, req: CaseWhatIfRequest) -> Dict[str, Any]:
             raw_flat[col] = twin["conditions"][col]
     wi = run_whatif_simulation(raw_flat, req.model_dump(exclude_none=True), vbundle["champion"])
     return {"status": info["status"], "missing_hard": info["missing_hard"], "missing_soft": info["missing_soft"], **wi}
+
+
+def _build_sim_whatif(ctx, bundle, proposed_fixes: List[str], lighting_proposed: bool, override_limit_kmh: Optional[float], season: Optional[str]) -> Optional[Dict[str, Any]]:
+    res = bundle["result"]
+    if not res.get("scored"):
+        return None
+    edits: Dict[str, Any] = {}
+    if lighting_proposed or "street_lighting_village" in proposed_fixes:
+        edits["street_lit"] = 1
+    if "solar_studs" in proposed_fixes or "reflective_studs" in proposed_fixes or "fog_dust_active_studs_and_close_chevrons" in proposed_fixes:
+        edits["has_solar_studs"] = 1
+    if "chevrons" in proposed_fixes or "fog_dust_active_studs_and_close_chevrons" in proposed_fixes:
+        edits["has_chevrons"] = 1
+    if "rumble_strips" in proposed_fixes or "speed_step_ladder" in proposed_fixes:
+        edits["has_rumble_strips"] = 1
+    if "speed_signs_and_curve_warning" in proposed_fixes or "speed_step_ladder" in proposed_fixes:
+        edits["has_speed_signs"] = 1
+    if "high_friction_surfacing" in proposed_fixes:
+        edits["surface_type"] = "bitumen_hfst"
+    if "shoulder_paving" in proposed_fixes:
+        edits["shoulder_paved"] = 1
+    if override_limit_kmh is not None:
+        edits["posted_speed_limit_kmh"] = override_limit_kmh
+    elif bundle["case"].get("whatif_edits") and not proposed_fixes:
+        edits.update(bundle["case"]["whatif_edits"])
+    if not edits:
+        return res.get("whatif")
+    edits["mode"] = "monsoon" if season == "monsoon" else "dry"
+    vbundle = ctx["models"][res["variant_used"]]
+    twin = res["twin"]
+    raw_flat = {k: v.get("value") for k, v in bundle["case"]["fields"].items() if v.get("value") is not None}
+    raw_flat["stretch_id"] = bundle["case"]["case_id"]
+    for col in ("aadt", "annual_rainfall_mm", "heavy_vehicle_share", "two_wheeler_share", "slow_vehicle_share"):
+        if col not in raw_flat and twin["conditions"].get(col) is not None:
+            raw_flat[col] = twin["conditions"][col]
+    return run_whatif_simulation(raw_flat, edits, vbundle["champion"])
+
+
+@router.get("/case/{case_id}/simulation")
+@requires_tab("simulation")
+def get_case_simulation(
+    case_id: str,
+    vehicle: Optional[str] = Query(None),
+    hour: Optional[int] = Query(None, ge=0, le=23),
+    weather: Optional[str] = Query(None),
+    season: Optional[str] = Query(None),
+    driver: Optional[str] = Query(None),
+    view: str = Query("current", pattern="^(current|proposed|split)$"),
+    lighting_proposed: bool = Query(False),
+    proposed_fixes: Optional[str] = Query(None),
+    override_limit_kmh: Optional[float] = Query(None, ge=20, le=120),
+) -> Dict[str, Any]:
+    ctx = _ensure_artifacts_ready()
+    bundle = _get_scored_bundle(case_id)
+    info = evaluate_tab_readiness(bundle["case"])["simulation"]
+    fix_list = [f.strip() for f in (proposed_fixes or "").split(",") if f.strip()]
+
+    raw_flat = {k: v.get("value") for k, v in bundle["case"]["fields"].items() if v.get("value") is not None}
+    eff_hour = hour
+    eff_light = ("night" if (eff_hour >= 18 or eff_hour < 6) else "day") if eff_hour is not None else raw_flat.get("eval_light")
+    sev_cond = {
+        **bundle["case"].get("conditions_for_severity", {}),
+        "road_class": raw_flat.get("road_class"),
+        "terrain": raw_flat.get("terrain"),
+        "is_curve": raw_flat.get("is_curve"),
+        "street_lit": raw_flat.get("street_lit"),
+        "posted_speed_limit_kmh": raw_flat.get("posted_speed_limit_kmh"),
+        "junction_count": raw_flat.get("junction_count"),
+        "village_crossing": raw_flat.get("village_crossing"),
+        "light": eff_light,
+        "weather": weather or raw_flat.get("eval_weather"),
+        "primary_vehicle": ("tractor_or_slow" if vehicle == "tractor" else vehicle) or raw_flat.get("eval_primary_vehicle"),
+        "hour": eff_hour,
+    }
+    sev_cond = {k: v for k, v in sev_cond.items() if v is not None}
+    sev_res = predict_crash_severity(ctx["severity_bundle"], sev_cond)
+    wi_res = _build_sim_whatif(ctx, bundle, fix_list, lighting_proposed, override_limit_kmh, season)
+
+    overrides = {
+        "vehicle": vehicle,
+        "hour": hour,
+        "weather": weather,
+        "season": season,
+        "driver": driver,
+        "view": view,
+        "lighting_proposed": lighting_proposed,
+        "proposed_fixes": fix_list,
+        "override_limit_kmh": override_limit_kmh,
+    }
+    spec = build_simulation_spec(bundle["case"], bundle["result"], overrides=overrides, whatif_res=wi_res, severity_res=sev_res)
+    return {"status": info["status"], "missing_hard": info["missing_hard"], "missing_soft": info["missing_soft"], **spec}
+
+
+@router.post("/case/{case_id}/simulation/run")
+@requires_tab("simulation")
+def post_case_simulation_run(case_id: str, req: SimulationRunRequest) -> Dict[str, Any]:
+    _ensure_artifacts_ready()
+    bundle = _get_scored_bundle(case_id)
+    spec = build_simulation_spec(
+        bundle["case"],
+        bundle["result"],
+        overrides=req.model_dump(exclude={"use_proposed", "post_to_chat"}),
+    )
+    run_out = run_reference_simulation(
+        spec,
+        use_proposed=req.use_proposed,
+        proposed_fixes=req.proposed_fixes,
+        override_limit_kmh=req.override_limit_kmh,
+    )
+    if req.post_to_chat:
+        sm = run_out["summary"]
+        msg = (
+            f"Simulation run scorecard ({spec['scenario']['vehicle']}, {spec['scenario']['weather']}, "
+            f"hour {spec['scenario']['hour']}): distance {sm['distance_m']} m, "
+            f"over safe speed {sm['pct_time_over_safe_speed']}%, max overspeed {sm['max_overspeed_kmh']} km/h, "
+            f"hard brakes {sm['hard_brake_count']}, min stopping margin {sm['min_stopping_margin_m']} m, "
+            f"near misses {sm['near_miss_count']}."
+        )
+        session_store.append_message(bundle["session_id"], "assistant", msg, "simulation_run")
+    return {"case_id": case_id, "scenario": spec["scenario"], **run_out}
 
 
 @router.post("/session/{session_id}/budget")

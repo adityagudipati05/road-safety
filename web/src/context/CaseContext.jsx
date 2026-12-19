@@ -26,6 +26,7 @@ export function CaseProvider({ children }) {
   const [nextQuestions, setNextQuestions] = useState([]);
   const [warnings, setWarnings] = useState([]);
   const [whatifEdits, setWhatifEdits] = useState(null);
+  const [scenarioPatch, setScenarioPatch] = useState(null);
   const [mode, setMode] = useState('dry');
   const [draftPrompt, setDraftPrompt] = useState('');
 
@@ -112,6 +113,7 @@ export function CaseProvider({ children }) {
     setNextQuestions(resp.next_questions || []);
     setWarnings(resp.warnings || []);
     setWhatifEdits(resp.whatif_edits || resp.result?.whatif_edits || resp.case?.whatif_edits || null);
+    if (resp.scenario_patch) setScenarioPatch((prev) => ({ ...(prev || {}), ...resp.scenario_patch }));
     if (resp.result?.readiness) setReadiness(resp.result.readiness);
     if (resp.session_id) {
       api
@@ -124,6 +126,29 @@ export function CaseProvider({ children }) {
         .catch(() => {});
     }
   }, []);
+
+  const applyScenario = useCallback((patch) => {
+    setScenarioPatch((prev) => ({ ...(prev || {}), ...(patch || {}) }));
+  }, []);
+
+  const selectCase = useCallback(
+    async (cid) => {
+      if (!sessionId || !cid) return;
+      setActiveCaseId(cid);
+      const found = cases.find((c) => c.case_id === cid) || null;
+      setActiveCase(found);
+      try {
+        const s = await api.getSession(sessionId);
+        const res = (s.results || {})[cid] || null;
+        setActiveResult(res);
+        const r = await api.getCaseReadiness(cid);
+        setReadiness(r.tabs || {});
+      } catch {
+        // ignore
+      }
+    },
+    [sessionId, cases]
+  );
 
   const patchCaseField = useCallback(
     async (fields, conditions = {}, label = null) => {
@@ -169,6 +194,7 @@ export function CaseProvider({ children }) {
     setNextQuestions([]);
     setWarnings([]);
     setWhatifEdits(null);
+    setScenarioPatch(null);
     setMode('dry');
     setDraftPrompt('');
   }, [sessionId]);
@@ -190,6 +216,9 @@ export function CaseProvider({ children }) {
         nextQuestions,
         warnings,
         whatifEdits,
+        scenarioPatch,
+        applyScenario,
+        selectCase,
         mode,
         setMode,
         draftPrompt,

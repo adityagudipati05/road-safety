@@ -3,7 +3,7 @@ import { api } from '../api/client.js';
 import { useCaseContext } from '../context/CaseContext.jsx';
 
 export function useChat() {
-  const { sessionId, applyChatResponse } = useCaseContext();
+  const { sessionId, applyChatResponse, applyScenario } = useCaseContext();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
 
@@ -21,6 +21,9 @@ export function useChat() {
           useLlm,
         });
         applyChatResponse(resp);
+        if (resp.scenario_patch) {
+          applyScenario(resp.scenario_patch);
+        }
         return resp;
       } catch (e) {
         setError(e.message);
@@ -29,8 +32,8 @@ export function useChat() {
         setSending(false);
       }
     },
-    [sessionId, applyChatResponse]
+    [sessionId, applyChatResponse, applyScenario]
   );
 
-  return { sendMessage, sending, error };
+  return { sendMessage, sending, error, applyScenario };
 }

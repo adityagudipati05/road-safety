@@ -1,0 +1,126 @@
+# Master Feature Coverage Matrix (F1–F30) for Simulation v2.
+# Verified by tests/test_sim_feature_coverage.py and browser acceptance suite.
+
+version: 2
+
+features:
+  - id: F1
+    name: "Curve geometry (radius, superelevation)"
+    spec_path: "sections"
+    testid: "sim-F01-curve"
+  - id: F2
+    name: "Straights, multi-segment roads, hairpins/S-curves"
+    spec_path: "world.length_m"
+    testid: "sim-F02-segments"
+  - id: F3
+    name: "Gradient, steep downhill, blind crest"
+    spec_path: "sections"
+    testid: "sim-F03-longprofile"
+  - id: F4
+    name: "Cross-section (IRC:64 width, shoulders, median)"
+    spec_path: "sections"
+    testid: "sim-F04-crosssection"
+  - id: F5
+    name: "Surface type and treatment (HFST)"
+    spec_path: "sections"
+    testid: "sim-F05-surface"
+  - id: F6
+    name: "Potholes and surface defects (seeded illustrative)"
+    spec_path: "defects.potholes"
+    testid: "sim-F06-defects"
+  - id: F7
+    name: "Safe speed per section x vehicle x condition"
+    spec_path: "sections.0.safe_speed"
+    testid: "sim-F07-safespeed"
+  - id: F8
+    name: "Posted limit, observed v85, camera/patrol enforcement"
+    spec_path: "furniture.camera"
+    testid: "sim-F08-enforcement"
+  - id: F9
+    name: "Safe-speed violation check"
+    spec_path: "sections"
+    testid: "sim-F09-violation"
+  - id: F10
+    name: "Deceleration / speed-step ladder & Braking Risk badge"
+    spec_path: "ladders"
+    testid: "sim-F10-ladder"
+  - id: F11
+    name: "Vehicle switch (car / truck / two-wheeler / tractor)"
+    spec_path: "scenario.vehicle"
+    testid: "sim-F11-vehicle"
+  - id: F12
+    name: "Stopping-distance vs headlight/visibility bar"
+    spec_path: "visibility"
+    testid: "sim-F12-stoppingbar"
+  - id: F13
+    name: "Night visibility planner (studs, street lights, cost)"
+    spec_path: "furniture.studs"
+    testid: "sim-F13-studs"
+  - id: F14
+    name: "Chevrons, speed signs, rumble strips, markings"
+    spec_path: "furniture.installed"
+    testid: "sim-F14-furniture"
+  - id: F15
+    name: "Glare and blind-crest hazard"
+    spec_path: "visibility.glare_zones"
+    testid: "sim-F15-glare"
+  - id: F16
+    name: "Fog/dust corridor mode"
+    spec_path: "visibility.fog_m"
+    testid: "sim-F16-fogdust"
+  - id: F17
+    name: "Rain / Monsoon mode + friction-circle gauge"
+    spec_path: "physics.friction"
+    testid: "sim-F17-friction"
+  - id: F18
+    name: "Village crossing alert & peak windows"
+    spec_path: "road_users.village_windows"
+    testid: "sim-F18-village"
+  - id: F19
+    name: "VRU conflict & unpaved shoulder exposure"
+    spec_path: "road_users.vru"
+    testid: "sim-F19-vru"
+  - id: F20
+    name: "Mixed traffic / IRC:64 friction & slow vehicles"
+    spec_path: "road_users.shares"
+    testid: "sim-F20-traffic"
+  - id: F21
+    name: "Junctions"
+    spec_path: "furniture.junctions"
+    testid: "sim-F21-junctions"
+  - id: F22
+    name: "Risk along road (minimap, gauge, SHAP callouts)"
+    spec_path: "risk.reasons"
+    testid: "sim-F22-risk"
+  - id: F23
+    name: "Severity P(fatal/serious) for current scenario"
+    spec_path: "severity.prob_fatal_or_serious"
+    testid: "sim-F23-severity"
+  - id: F24
+    name: "Fix recommender + Current vs Proposed + cost"
+    spec_path: "whatif"
+    testid: "sim-F24-compare"
+  - id: F25
+    name: "Budget awareness"
+    spec_path: "budget"
+    testid: "sim-F25-budget"
+  - id: F26
+    name: "Work-order feed (signs, rumble, studs, patching)"
+    spec_path: "work_order_feed"
+    testid: "sim-F26-workorder"
+  - id: F27
+    name: "Run scorecard and event log"
+    spec_path: "reference_run.summary"
+    testid: "sim-F27-scorecard"
+  - id: F28
+    name: "Provenance tags, Why?, and Assumptions drawer"
+    spec_path: "assumptions_used"
+    testid: "sim-F28-assumptions"
+  - id: F29
+    name: "Chat link & deep linking"
+    spec_path: "scenario"
+    testid: "sim-F29-chatlink"
+  - id: F30
+    name: "Simulation controls & accessibility"
+    spec_path: "controls"
+    testid: "sim-F30-controls"

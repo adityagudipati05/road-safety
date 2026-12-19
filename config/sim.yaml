@@ -1,0 +1,100 @@
+# Simulation v2 physics, visibility, layout, and event constants.
+# Every parameter is tagged Assumed unless computed or stated from the case record.
+
+version: 2
+
+world:
+  max_sim_length_m: 5000
+  approach_lead_m: 450
+  curve_arc_length_m: 240
+  village_zone_length_m: 180
+  junction_zone_length_m: 60
+  default_lane_widths_m:
+    single: 3.75
+    intermediate: 5.5
+    two_lane: 7.0
+    four_lane_divided: 14.0
+  layout_order:
+    - straight_approach
+    - curve
+    - straight_connector
+    - village
+    - junctions_spread
+  layout_note: "Order of segments was not stated; default sequence placed illustratively"
+  source_type: assumed
+
+visibility_m:
+  day_clear: 220
+  low_beam_dry: 60
+  low_beam_rain: 40
+  fog: 80
+  dust: 90
+  street_lit: 120
+  glare_zone_len_m: 80
+  glare_penalty_factor: 0.55
+  source_type: assumed
+
+fog_dust:
+  fog_speed_penalty_kmh: 15
+  dust_speed_penalty_kmh: 10
+  active_led_stud_spacing_m: 6
+  fog_chevron_spacing_m: 20
+  source_type: assumed
+
+physics:
+  dt_reference_s: 0.05
+  dt_frontend_s: 0.0166667
+  gravity_mps2: 9.81
+  late_recognition_m: 45.0
+  friction_circle_warn_ratio: 0.80
+  tractor_speed_cap_kmh: 35
+  tractor_friction_multiplier: 0.85
+  tractor_decel_multiplier: 0.72
+  truck_rollover_lat_g: 0.35
+  hfst_wet_friction_bonus: 0.04
+  wet_defect_friction_penalty: 0.02
+  unlit_night_reaction_bonus_s: 0.5
+  source_type: assumed
+
+driver_profiles:
+  compliant:
+    label: "Follows signs"
+    speed_factor: 1.0
+    lookahead_mult: 1.0
+  v85:
+    label: "Observed v85"
+    speed_factor: 1.12
+    lookahead_mult: 0.90
+  overspeed:
+    label: "Over-speeding (+20%)"
+    speed_factor: 1.20
+    lookahead_mult: 0.82
+  source_type: assumed
+
+enforcement:
+  camera_overspeed_reduction: 0.65
+  patrol_overspeed_reduction: 0.40
+  camera_zone_half_len_m: 120
+  source_type: assumed
+
+road_users:
+  pedestrian_spawn_base_per_min: 6
+  pedestrian_peak_multiplier: 3.0
+  unlit_vru_risk_multiplier: 1.6
+  overtake_conflict_narrow_m: 5.8
+  pothole_speed_dip_kmh: 8
+  pothole_swerve_offset_m: 0.65
+  standing_water_per_poor_drainage: 4
+  default_aadt_by_class:
+    NH: 12000
+    SH: 6500
+    DR: 2200
+  source_type: assumed
+
+canvas:
+  min_height_px: 480
+  preferred_height_css: "clamp(480px, 64vh, 820px)"
+  lookahead_m: 180
+  hud_update_hz: 8
+  min_road_coverage_ratio: 0.35
+  source_type: assumed

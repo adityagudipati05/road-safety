@@ -12,9 +12,11 @@ from engine.utils import as_bool, as_float, is_missing
 
 ROOT = Path(__file__).resolve().parent.parent
 CFG_PATH = ROOT / "config" / "safespeed.yaml"
+SIM_CFG_PATH = ROOT / "config" / "sim.yaml"
 
 
 _SAFESPEED_CFG_CACHE: Dict[str, Any] | None = None
+_SIM_CFG_CACHE: Dict[str, Any] | None = None
 
 
 def load_safespeed_config() -> Dict[str, Any]:
@@ -23,6 +25,14 @@ def load_safespeed_config() -> Dict[str, Any]:
         with open(CFG_PATH, "r", encoding="utf-8") as f:
             _SAFESPEED_CFG_CACHE = yaml.safe_load(f)
     return _SAFESPEED_CFG_CACHE
+
+
+def load_sim_config() -> Dict[str, Any]:
+    global _SIM_CFG_CACHE
+    if _SIM_CFG_CACHE is None and SIM_CFG_PATH.exists():
+        with open(SIM_CFG_PATH, "r", encoding="utf-8") as f:
+            _SIM_CFG_CACHE = yaml.safe_load(f)
+    return _SIM_CFG_CACHE or {}
 
 
 def _floor_to_5(val: float) -> int:
@@ -47,7 +57,18 @@ def compute_safe_speed_profile(
     """Compute safe speeds, violations, and tagged parameters for a stretch."""
     cfg = cfg or load_safespeed_config()
     mode_norm = "wet" if mode in ("monsoon", "wet", "rain") else "dry"
-    veh_cfg = cfg["vehicles"].get(vehicle, cfg["vehicles"]["car"])
+    sim_cfg = load_sim_config()
+    if vehicle == "tractor":
+        phys = sim_cfg.get("physics", {})
+        veh_cfg = {
+            "label": "Tractor / Slow Vehicle",
+            "friction_multiplier": float(phys.get("tractor_friction_multiplier", 0.85)),
+            "decel_multiplier": float(phys.get("tractor_decel_multiplier", 0.72)),
+            "speed_cap_kmh": int(phys.get("tractor_speed_cap_kmh", 35)),
+            "rollover_risk_note": "Slow agricultural vehicle; high overtaking conflict on narrow roads",
+        }
+    else:
+        veh_cfg = cfg["vehicles"].get(vehicle, cfg["vehicles"]["car"])
 
     if is_missing(stretch.get("posted_speed_limit_kmh")):
         return {"status": "needs_input", "missing": ["posted_speed_limit_kmh"]}
@@ -136,3 +157,70 @@ def compute_safe_speed_profile(
             "recommended_safe_speed_kmh": "Calculated" if (mode_norm == "dry" and vehicle == "car" and not night and is_curve) else "Assumed",
         },
     }
+
+
+def compute_safe_speed_matrix(
+    stretch: Dict[str, Any],
+    hfst_applied: bool = False,
+    fog_dust: bool = False,
+    village_peak_active: bool = False,
+    village_suggested_cap_kmh: int | None = None,
+) -> Dict[str, Dict[str, int]]:
+    """Compute the full vehicle x condition safe-speed matrix (single engine truth for UI & Sim)."""
+    cfg = load_safespeed_config()
+    sim_cfg = load_sim_config()
+    fog_pen = int(sim_cfg.get("fog_dust", {}).get("fog_speed_penalty_kmh", 15))
+    min_speed = int(cfg["adjustments_kmh"]["min_safe_speed_kmh"])
+
+    eff_stretch = dict(stretch)
+    if hfst_applied:
+        # Deep copy adjusted cfg when HFST adds wet friction
+        import copy
+
+        adj_cfg = copy.deepcopy(cfg)
+        bonus = float(sim_cfg.get("physics", {}).get("hfst_wet_friction_bonus", 0.04))
+        adj_cfg["friction"]["wet"] = round(float(adj_cfg["friction"]["wet"]) + bonus, 3)
+    else:
+        adj_cfg = cfg
+
+    matrix: Dict[str, Dict[str, int]] = {}
+    for veh in ("car", "truck", "two_wheeler", "tractor"):
+        dry_day = compute_safe_speed_profile(eff_stretch, mode="dry", vehicle=veh, night=False, cfg=adj_cfg)
+        dry_night = compute_safe_speed_profile(eff_stretch, mode="dry", vehicle=veh, night=True, cfg=adj_cfg)
+        wet_day = compute_safe_speed_profile(eff_stretch, mode="monsoon", vehicle=veh, night=False, cfg=adj_cfg)
+        wet_night = compute_safe_speed_profile(eff_stretch, mode="monsoon", vehicle=veh, night=True, cfg=adj_cfg)
+
+        if dry_day.get("status") == "needs_input":
+            return {}
+
+        dd_v = int(dry_day["recommended_safe_speed_kmh"])
+        dn_v = int(dry_night["recommended_safe_speed_kmh"])
+        wd_v = int(wet_day["recommended_safe_speed_kmh"])
+        wn_v = int(wet_night["recommended_safe_speed_kmh"])
+
+        fog_v = max(min_speed, _floor_to_5(dd_v - fog_pen))
+        dust_pen = int(sim_cfg.get("fog_dust", {}).get("dust_speed_penalty_kmh", 10))
+        dust_v = max(min_speed, _floor_to_5(dd_v - dust_pen))
+
+        if village_peak_active and village_suggested_cap_kmh is not None:
+            cap = int(village_suggested_cap_kmh)
+            dd_v = min(dd_v, cap)
+            dn_v = min(dn_v, max(min_speed, cap - 5))
+            wd_v = min(wd_v, max(min_speed, cap - 5))
+            wn_v = min(wn_v, max(min_speed, cap - 5))
+            fog_v = min(fog_v, max(min_speed, cap - 5))
+            dust_v = min(dust_v, max(min_speed, cap - 5))
+
+        if not fog_dust:
+            # Keep fog cell populated so switching Weather=Fog works seamlessly
+            pass
+
+        matrix[veh] = {
+            "dry_day": dd_v,
+            "dry_night": dn_v,
+            "wet_day": wd_v,
+            "wet_night": wn_v,
+            "fog": fog_v,
+            "dust": dust_v,
+        }
+    return matrix
