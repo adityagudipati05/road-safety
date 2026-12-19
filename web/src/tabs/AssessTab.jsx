@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AlertTriangle, CheckCircle2, CloudRain, Gauge, Send, Sparkles } from 'lucide-react';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { TagChip } from '../components/TagChip.jsx';
 import { useChat } from '../hooks/useChat.js';
-import { EXAMPLE_PROMPTS } from '../data/examplePrompts.js';
 import { riskBand } from '../utils/format.js';
 
 function bandLabel(score) {
@@ -30,21 +29,15 @@ function buildWhySentence(result) {
 export function AssessTab() {
   const {
     health,
-    registry,
-    activeCaseId,
-    activeCase,
     activeResult,
     messages,
     nextQuestions,
     warnings,
     draftPrompt,
     setDraftPrompt,
-    patchCaseField,
   } = useCaseContext();
 
   const { sendMessage, sending, error: chatError } = useChat();
-  const [editingField, setEditingField] = useState(null);
-  const [editValue, setEditValue] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,17 +45,6 @@ export function AssessTab() {
     const text = draftPrompt;
     setDraftPrompt('');
     await sendMessage(text);
-  };
-
-  const handleChipSave = async (fieldName) => {
-    if (!activeCaseId) return;
-    const meta = (registry?.fields || []).find((f) => f.name === fieldName);
-    let parsed = editValue;
-    if (meta && ['float', 'int', 'binary'].includes(meta.type) && editValue !== '') {
-      parsed = Number(editValue);
-    }
-    await patchCaseField({ [fieldName]: editValue === '' ? null : parsed });
-    setEditingField(null);
   };
 
   const handleMarkUnknown = async (fieldName) => {
@@ -77,10 +59,6 @@ export function AssessTab() {
   const sev = activeResult?.severity;
   const monsoon = twin?.monsoon || risk;
   const missingArtifact = health && health.loaded === false;
-  const fieldUnit = (name) => (registry?.fields || []).find((f) => f.name === name)?.unit || '';
-  const visibleFields = Object.entries(activeCase?.fields || {}).filter(
-    ([k, obj]) => obj?.value !== undefined && obj?.value !== null && k !== 'stretch_label'
-  );
   const bandKey = risk ? bandLabel(risk.risk_score) : null;
   const bandInfo = risk ? riskBand(risk.risk_score) : null;
   const defectFlags = twin?.defects?.flags || [];
@@ -94,7 +72,7 @@ export function AssessTab() {
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        {/* LEFT COLUMN (5 cols): Chat Intake & Ready-Made Example Roads */}
+        {/* LEFT COLUMN (5 cols): Chat Intake */}
         <section
           aria-label="Road description chat"
           className="space-y-3 rounded-2xl border border-borderTone bg-panel p-4 lg:col-span-5"
@@ -167,27 +145,9 @@ export function AssessTab() {
             </div>
           </form>
           {chatError && <div className="text-xs text-redDanger-ink">{chatError}</div>}
-
-          <div className="border-t border-borderTone pt-3">
-            <div className="mb-2 text-[11px] font-medium text-textMuted">
-              Ready-made example roads (click fills input — press Assess):
-            </div>
-            <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-              {EXAMPLE_PROMPTS.map((ex) => (
-                <button
-                  key={ex.label}
-                  type="button"
-                  onClick={() => setDraftPrompt(ex.text)}
-                  className="w-full rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-left text-xs text-textSecondary transition-colors hover:border-gold-line hover:text-gold-ink"
-                >
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
 
-        {/* RIGHT COLUMN (7 cols): Assessment Result, Intelligence Strip, Questions & Extracted Fields */}
+        {/* RIGHT COLUMN (7 cols): Assessment Result, Intelligence Strip & Questions */}
         <div className="space-y-4 lg:col-span-7">
           {activeResult?.scored && risk ? (
             <section aria-label="Assessment result" className="space-y-3">
@@ -330,7 +290,7 @@ export function AssessTab() {
                 <div>
                   <h1 className="text-lg font-bold text-textPrimary">Describe a road to begin</h1>
                   <p className="mt-1 text-xs text-textSecondary">
-                    Enter road class, length, lane width, curve radius, speed limit, lighting, surface defects, or last year&apos;s crashes — or pick an example road on the left and press <strong>Assess</strong>.
+                    Enter road class, length, lane width, curve radius, speed limit, lighting, surface defects, or last year&apos;s crashes on the left and press <strong>Assess</strong>.
                   </p>
                 </div>
               </div>
@@ -346,63 +306,6 @@ export function AssessTab() {
                     <div className="mt-0.5 text-[11px] text-textSecondary">{desc}</div>
                   </div>
                 ))}
-              </div>
-            </section>
-          )}
-
-          {/* Extracted Fields Chips (editable) */}
-          {visibleFields.length > 0 && (
-            <section aria-label="Extracted road fields" className="rounded-2xl border border-borderTone bg-panel p-4">
-              <div className="mb-2 text-xs font-semibold text-textSecondary">
-                Extracted fields ({visibleFields.length}) — click any value to edit
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {visibleFields.map(([fname, fobj]) => {
-                  const unit = fieldUnit(fname);
-                  const isEditing = editingField === fname;
-                  return (
-                    <div key={fname} className="inline-flex items-center gap-1.5 rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1 text-xs">
-                      <span className="text-textSecondary">{fname.replace(/_/g, ' ')}:</span>
-                      {isEditing ? (
-                        <>
-                          <input
-                            type="text"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            className="w-20 rounded border border-gold-line bg-panel px-1.5 py-0.5 text-xs text-textPrimary"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleChipSave(fname)}
-                            className="rounded bg-gold px-1.5 py-0.5 text-xs font-semibold text-bg"
-                          >
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingField(null)}
-                            className="text-xs text-textMuted"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingField(fname);
-                            setEditValue(String(fobj.value));
-                          }}
-                          className="font-semibold text-textPrimary hover:text-gold-ink"
-                        >
-                          {String(fobj.value)}
-                          {unit && unit !== 'binary' && unit !== 'enum' ? ` ${unit}` : ''}
-                        </button>
-                      )}
-                      <TagChip tag={fobj.source || 'Stated'} />
-                    </div>
-                  );
-                })}
               </div>
             </section>
           )}
