@@ -75,6 +75,11 @@ export default {
           ink: 'var(--magenta-ink)',
         },
       },
+      fontSize: {
+        title: ['var(--type-title)', { lineHeight: '1.35' }],
+        body: ['var(--type-body)', { lineHeight: '1.5' }],
+        caption: ['var(--type-caption)', { lineHeight: '1.35' }],
+      },
       fontFamily: {
         outfit: ['Outfit', 'system-ui', 'sans-serif'],
         kalam: ['Kalam', 'cursive', 'system-ui'],

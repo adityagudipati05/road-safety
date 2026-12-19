@@ -124,13 +124,13 @@ export function SimulationTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold text-textPrimary">Case Drive Simulation &mdash; {spec.stretch_name}</h1>
-          <p className="text-xs text-textSecondary">
-            Single-source physics and engineering spec from backend engines &middot; {spec.world?.length_m} m corridor
-          </p>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h1 className="text-title font-bold text-textPrimary">6. Simulate &mdash; {spec.stretch_name}</h1>
+          <span className="text-caption text-textSecondary">
+            {spec.world?.length_m} m corridor &middot; single-source backend physics
+          </span>
         </div>
       </div>
 

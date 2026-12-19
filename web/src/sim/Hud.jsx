@@ -145,7 +145,7 @@ export function Hud({ spec, telemetry, splitTelemetry = null, viewMode = 'curren
     },
   ];
 
-  const list = showMore ? [...coreCards, ...extraCards] : coreCards;
+  const list = showMore ? [...coreCards, ...extraCards] : coreCards.slice(0, 4);
 
   return (
     <div className="space-y-2">
@@ -203,7 +203,7 @@ export function Hud({ spec, telemetry, splitTelemetry = null, viewMode = 'curren
         onClick={() => setShowMore((m) => !m)}
         className="rounded-lg border border-borderStrong bg-panel px-2.5 py-1 text-xs text-textSecondary hover:text-textPrimary"
       >
-        {showMore ? 'Fewer HUD cards' : 'More HUD details (+4 cards)'}
+        {showMore ? 'Fewer HUD cards' : 'More (+8 details)'}
       </button>
     </div>
   );

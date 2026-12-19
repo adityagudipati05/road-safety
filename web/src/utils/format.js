@@ -69,29 +69,29 @@ export function riskLevelLabel(score, thresholds = null) {
 }
 
 export const TAG_STYLES = {
-  Stated: 'border border-blueGeom-line bg-blueGeom-soft text-blueGeom-ink',
-  Measured: 'border border-blueGeom-line bg-blueGeom-soft text-blueGeom-ink',
+  Stated: 'border border-gold-line bg-gold-soft text-gold-ink',
+  Measured: 'border border-tealSafe-line bg-tealSafe-soft text-tealSafe-ink',
   Inferred: 'border border-slateCalc-line bg-slateCalc-soft text-slateCalc-ink',
   Calculated: 'border border-slateCalc-line bg-slateCalc-soft text-slateCalc-ink',
-  Imputed: 'border border-dashed border-violetSim-line bg-violetSim-soft text-violetSim-ink',
-  Assumed: 'border border-gold-line bg-gold-soft text-gold-ink',
+  Imputed: 'border border-dashed border-slateCalc-line bg-panelInset text-textSecondary',
+  Assumed: 'border border-amberAccent-line bg-amberAccent-soft text-amberAccent-ink',
   Suggested: 'border border-gold bg-gold text-bg font-semibold',
-  Model: 'border border-indigoMl-line bg-indigoMl-soft text-indigoMl-ink',
+  Model: 'border border-slateCalc-line bg-slateCalc-soft text-textPrimary',
   Unknown: 'border border-borderStrong bg-panelInset text-textMuted',
   'Unknown-confirmed': 'border border-borderStrong bg-panelInset text-textMuted',
 };
 
 export const TAB_ACCENTS = {
   assess: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
-  twin: { text: 'text-blueGeom-ink', border: 'border-blueGeom', soft: 'bg-blueGeom-soft' },
+  twin: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
   night_visibility: { text: 'text-amberAccent-ink', border: 'border-amberAccent', soft: 'bg-amberAccent-soft' },
-  safe_speed: { text: 'text-blueGeom-ink', border: 'border-blueGeom', soft: 'bg-blueGeom-soft' },
-  surface_defects: { text: 'text-magentaSurface-ink', border: 'border-magentaSurface', soft: 'bg-magentaSurface-soft' },
+  safe_speed: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
+  surface_defects: { text: 'text-amberAccent-ink', border: 'border-amberAccent', soft: 'bg-amberAccent-soft' },
   fixes_cost: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
-  whatif: { text: 'text-violetSim-ink', border: 'border-violetSim', soft: 'bg-violetSim-soft' },
-  severity: { text: 'text-orangeAccent-ink', border: 'border-orangeAccent', soft: 'bg-orangeAccent-soft' },
+  whatif: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
+  severity: { text: 'text-redDanger-ink', border: 'border-redDanger', soft: 'bg-redDanger-soft' },
   budget: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
-  simulation: { text: 'text-blueGeom-ink', border: 'border-blueGeom', soft: 'bg-blueGeom-soft' },
-  model_lab: { text: 'text-indigoMl-ink', border: 'border-indigoMl', soft: 'bg-indigoMl-soft' },
+  simulation: { text: 'text-gold-ink', border: 'border-gold', soft: 'bg-gold-soft' },
+  model_lab: { text: 'text-slateCalc-ink', border: 'border-slateCalc', soft: 'bg-slateCalc-soft' },
   about: { text: 'text-slateCalc-ink', border: 'border-slateCalc', soft: 'bg-slateCalc-soft' },
 };

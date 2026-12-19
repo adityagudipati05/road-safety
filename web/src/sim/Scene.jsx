@@ -510,6 +510,26 @@ export function Scene({ spec, sim, viewMode = 'current', cameraLock = 'synced', 
           </div>
         )}
       </div>
+      {/* Small Camera mode segmented control at the scene corner */}
+      <div
+        data-testid="sim-camera-corner"
+        aria-label="Camera mode"
+        className="absolute right-3 top-3 z-20 flex items-center gap-0.5 rounded-lg border border-borderStrong bg-panel/90 p-0.5 text-caption backdrop-blur"
+      >
+        {['follow', 'chase', 'overview'].map((cam) => (
+          <button
+            key={cam}
+            type="button"
+            onClick={() => sim.setCameraMode(cam)}
+            aria-pressed={sim.cameraMode === cam}
+            className={`rounded px-2 py-0.5 capitalize ${
+              sim.cameraMode === cam ? 'bg-gold font-semibold text-bg' : 'text-textSecondary hover:text-textPrimary'
+            }`}
+          >
+            {cam}
+          </button>
+        ))}
+      </div>
       {children}
     </div>
   );

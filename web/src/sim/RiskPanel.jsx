@@ -14,7 +14,7 @@ export function RiskPanel({ spec, onJumpSection }) {
         <span className="text-sm font-bold text-textPrimary">Risk &amp; Scenario Severity</span>
         <div className="flex items-center gap-1.5">
           <TagChip tag="Model" />
-          <span className="rounded-full border border-indigoMl-line bg-indigoMl-soft px-2.5 py-0.5 font-semibold text-indigoMl-ink">
+          <span className="rounded-full border border-borderStrong bg-panelInset px-2.5 py-0.5 font-semibold text-textPrimary">
             FS Risk: {Math.round(Number(rk.risk_prob || 0) * 1000) / 10}% (Score {rk.score ?? '--'}/100, p10–p90 {rk.interval?.[0]}–{rk.interval?.[1]}%)
           </span>
         </div>
@@ -40,7 +40,7 @@ export function RiskPanel({ spec, onJumpSection }) {
       <div data-testid="sim-F23-severity" className="rounded-lg border border-borderTone bg-panelInset p-2.5">
         <div className="font-semibold text-textPrimary">
           Scenario Severity P(Fatal/Serious | crash):{' '}
-          <span className="text-orangeAccent-ink">
+          <span className="text-redDanger-ink">
             {sev.prob_fatal_or_serious != null ? `${(Number(sev.prob_fatal_or_serious) * 100).toFixed(1)}%` : '--'}
           </span>{' '}
           <span className="text-textMuted">(n={sev.matched_n ?? '--'})</span>

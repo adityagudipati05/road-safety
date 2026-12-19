@@ -35,7 +35,7 @@ export function LadderStrip({ spec }) {
         <span className="text-redDanger-ink">
           Panic-braking decel required: <strong>{lad.panic_decel_mps2} m/s&sup2;</strong> vs Stepped warning: <strong>{lad.stepped_decel_mps2} m/s&sup2;</strong>
         </span>
-        <span className="text-blueGeom-ink">
+        <span className="text-textPrimary">
           Dry: <strong>{lad.distance_m?.dry} m</strong> &middot; Monsoon: <strong>{lad.distance_m?.wet} m</strong> (+{lad.monsoon_extra_m} m)
         </span>
       </div>

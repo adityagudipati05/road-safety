@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { AssessTab } from './AssessTab.jsx';
 import { FixesTab } from './FixesTab.jsx';
@@ -8,73 +8,72 @@ import { SafeSpeedTab } from './SafeSpeedTab.jsx';
 import { PlanTab } from './PlanTab.jsx';
 
 export function WorkspaceTab() {
-  const { activeCaseId, activeResult, readiness } = useCaseContext();
+  const { activeCaseId, activeResult, readiness, scenarioPatch } = useCaseContext();
   const scored = Boolean(activeResult?.scored);
-  const fixesReady = Boolean(activeCaseId && readiness?.twin?.status && readiness.twin.status !== 'locked');
-  const speedReady = Boolean(activeCaseId && readiness?.safe_speed?.status && readiness.safe_speed.status !== 'locked');
-  const planReady = Boolean(activeCaseId && scored);
   const simReady = Boolean(activeCaseId && readiness?.simulation?.status && readiness.simulation.status !== 'locked');
 
-  const sectionLinks = [
-    { href: '#sec-assess', label: '1. Intake & Risk', ready: scored },
-    { href: '#sec-fixes', label: '2. Fixes & Road View', ready: fixesReady },
-    { href: '#sec-speed', label: '3. Safe Speed & Ladder', ready: speedReady },
-    { href: '#sec-plan', label: '4. What-If & Budget', ready: planReady },
-  ];
+  if (!scored) {
+    return (
+      <div className="py-4">
+        <section id="sec-describe" aria-label="Describe road stretch">
+          <AssessTab />
+        </section>
+      </div>
+    );
+  }
+
+  const simHref = activeCaseId
+    ? `/simulation?${new URLSearchParams({
+        case: activeCaseId,
+        ...(scenarioPatch?.vehicle ? { vehicle: scenarioPatch.vehicle } : {}),
+        ...(scenarioPatch?.hour != null ? { hour: String(scenarioPatch.hour) } : {}),
+        ...(scenarioPatch?.weather ? { weather: scenarioPatch.weather } : {}),
+      }).toString()}`
+    : '/simulation';
 
   return (
     <div className="space-y-6">
-      {/* Top Section Index & Readiness Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-borderTone bg-panel px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {sectionLinks.map((sec) => (
-            <a
-              key={sec.href}
-              href={sec.href}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-borderStrong bg-panelInset px-3 py-1.5 text-xs font-medium text-textPrimary hover:border-gold-line hover:text-gold-ink"
-            >
-              {sec.ready ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-tealSafe-ink" aria-hidden="true" />
-              ) : (
-                <Lock className="h-3.5 w-3.5 text-textMuted" aria-hidden="true" />
-              )}
-              <span>{sec.label}</span>
-            </a>
-          ))}
-        </div>
+      {/* Steps 1 (Describe summary bar) & 2 (Risk verdict) */}
+      <AssessTab />
 
-        <Link
-          to="/simulation"
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            simReady
-              ? 'border-blueGeom bg-blueGeom-soft text-blueGeom-ink hover:opacity-90'
-              : 'border-borderStrong bg-panelInset text-textSecondary hover:text-textPrimary'
-          }`}
-        >
-          <span>{simReady ? 'Open Drive Simulation' : 'Simulation Tab'}</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-
-      {/* Section 1: Intake, Risk Assessment, SHAP Why, Next Questions & Extracted Fields */}
-      <section id="sec-assess" aria-label="Road intake and risk assessment" className="scroll-mt-32">
-        <AssessTab />
-      </section>
-
-      {/* Section 2: Engineering Fixes, Surface & Defect Advisories, Before/After Road View */}
-      <section id="sec-fixes" aria-label="Recommended fixes and road view" className="scroll-mt-32">
+      {/* Step 3: Fix (Before/After hero left + ranked fix toggles right) */}
+      <section id="sec-fix" aria-label="Recommended fixes and road view" className="scroll-mt-20">
         <FixesTab embedded />
       </section>
 
-      {/* Section 3: Safe Speed & Deceleration Ladder */}
-      <section id="sec-speed" aria-label="Safe speed and deceleration ladder" className="scroll-mt-32">
+      {/* Step 4: Speed (Safe speed & deceleration ladder | Night visibility) */}
+      <section id="sec-speed" aria-label="Safe speed and night visibility" className="scroll-mt-20">
         <SafeSpeedTab embedded />
       </section>
 
-      {/* Section 4: What-If Simulator & Budget Work Order */}
-      <section id="sec-plan" aria-label="What-if simulator and budget work order" className="scroll-mt-32">
+      {/* Step 5: Plan (What-if simulator | Budget work order) */}
+      <section id="sec-plan" aria-label="What-if simulator and budget work order" className="scroll-mt-20">
         <PlanTab embedded />
       </section>
+
+      {/* Bottom Primary CTA to Step 6: Simulate */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-line bg-panel px-5 py-4">
+        <div>
+          <div className="text-body font-bold text-textPrimary">6. Simulate Corridor</div>
+          <p className="text-caption text-textSecondary">
+            {simReady
+              ? 'Watch the live Before vs After vehicle run with stopping distance, visibility, and hazards.'
+              : 'Add posted speed limit and curve radius (or all straight) in Edit & Chat to unlock simulation.'}
+          </p>
+        </div>
+        <Link
+          to={simHref}
+          data-testid="run-drive-simulation-cta"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-body font-bold transition-opacity ${
+            simReady
+              ? 'bg-gold text-bg hover:opacity-90'
+              : 'border border-borderStrong bg-panelInset text-textSecondary hover:border-gold-line hover:text-textPrimary'
+          }`}
+        >
+          <Play className="h-4 w-4" aria-hidden="true" />
+          <span>Run drive simulation</span>
+        </Link>
+      </div>
     </div>
   );
 }

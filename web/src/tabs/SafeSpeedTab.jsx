@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useCaseContext } from '../context/CaseContext.jsx';
 import { NeedMissingNotice } from '../components/NeedMissingNotice.jsx';
+import { Card, Disclosure, SectionHeader } from '../components/ui.jsx';
 import { TagChip } from '../components/TagChip.jsx';
+import { formatINR } from '../utils/format.js';
 
 export function SafeSpeedTab({ embedded = false }) {
-  const { activeCaseId, activeCase, readiness, mode, setMode } = useCaseContext();
+  const { activeCaseId, activeCase, activeResult, readiness, mode, setMode } = useCaseContext();
   const [vehicle, setVehicle] = useState('car');
   const [night, setNight] = useState(false);
   const [data, setData] = useState(null);
@@ -14,7 +17,6 @@ export function SafeSpeedTab({ embedded = false }) {
   const gateStatus = readiness?.safe_speed?.status || 'locked';
   const missingFields = readiness?.safe_speed?.missing_hard || [];
 
-  // Prefill Dry/Monsoon, Vehicle, and Day/Night from user-stated evaluation context (Prompt #10)
   const evalWeather = activeCase?.fields?.eval_weather?.value || activeCase?.conditions_for_severity?.weather || null;
   const evalLight = activeCase?.fields?.eval_light?.value || activeCase?.conditions_for_severity?.light || null;
   const evalVehicle = activeCase?.fields?.eval_primary_vehicle?.value || activeCase?.conditions_for_severity?.primary_vehicle || null;
@@ -59,168 +61,189 @@ export function SafeSpeedTab({ embedded = false }) {
       <NeedMissingNotice
         missing={missingFields}
         inline={embedded}
-        title={embedded ? 'Safe Speed & Deceleration Ladder' : null}
+        title={embedded ? '4. Speed' : null}
       />
     );
   }
   if (!data) {
-    return <div className="rounded-xl border border-borderTone bg-panel p-4 text-xs text-textSecondary">Loading safe speed &amp; deceleration ladder...</div>;
+    return <Card className="text-caption text-textSecondary">Loading safe speed &amp; night visibility...</Card>;
   }
   if (data.status === 'locked' || !data.safe_speed) {
     return (
       <NeedMissingNotice
         missing={data.missing_hard || missingFields}
         inline={embedded}
-        title={embedded ? 'Safe Speed & Deceleration Ladder' : null}
+        title={embedded ? '4. Speed' : null}
       />
     );
   }
 
   const ss = data.safe_speed;
+  const twin = activeResult?.twin;
+  const studPlan = twin?.stud_plan;
+  const nightVis = twin?.night_visibility;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-borderTone bg-panel p-4">
-      {/* Section 1: Header + 3 switches */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-textPrimary">3. Safe Speed &amp; Deceleration Ladder</h2>
-          <p className="text-xs text-textSecondary">
-            Deceleration a = {data.comfortable_decel_mps2} m/s² ({mode}) · Reaction time t_r = {data.reaction_time_s} s
-          </p>
-        </div>
+    <Card className="space-y-4">
+      <SectionHeader
+        number={4}
+        title="Speed"
+        subtitle={`Safe speed, deceleration ladder (a=${data.comfortable_decel_mps2} m/s², t_r=${data.reaction_time_s} s) and night visibility`}
+        right={
+          <div className="flex flex-wrap items-center gap-2 text-caption">
+            <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5" role="group" aria-label="Weather condition">
+              {['dry', 'monsoon'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  className={`rounded px-2 py-1 capitalize ${
+                    mode === m ? 'bg-gold font-semibold text-bg' : 'text-textSecondary'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {/* Switch 1: Dry / Monsoon */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Weather condition">
-            {['dry', 'monsoon'].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                aria-pressed={mode === m}
-                className={`rounded-md px-2.5 py-1 capitalize ${
-                  mode === m ? 'bg-blueGeom font-semibold text-bg' : 'text-textSecondary'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+            <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5" role="group" aria-label="Vehicle type">
+              {['car', 'truck', 'two_wheeler'].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setVehicle(v)}
+                  aria-pressed={vehicle === v}
+                  className={`rounded px-2 py-1 capitalize ${
+                    vehicle === v ? 'bg-gold font-semibold text-bg' : 'text-textSecondary'
+                  }`}
+                >
+                  {v.replace('_', '-')}
+                </button>
+              ))}
+            </div>
 
-          {/* Switch 2: Car / Truck / Two-wheeler */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Vehicle type">
-            {['car', 'truck', 'two_wheeler'].map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setVehicle(v)}
-                aria-pressed={vehicle === v}
-                className={`rounded-md px-2.5 py-1 capitalize ${
-                  vehicle === v ? 'bg-blueGeom font-semibold text-bg' : 'text-textSecondary'
-                }`}
-              >
-                {v.replace('_', '-')}
-              </button>
-            ))}
-          </div>
-
-          {/* Switch 3: Day / Night */}
-          <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1" role="group" aria-label="Lighting condition">
             <button
               type="button"
-              onClick={() => setNight(false)}
-              aria-pressed={!night}
-              className={`rounded-md px-2.5 py-1 ${!night ? 'bg-blueGeom font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              Day
-            </button>
-            <button
-              type="button"
-              onClick={() => setNight(true)}
+              onClick={() => setNight((n) => !n)}
               aria-pressed={night}
-              className={`rounded-md px-2.5 py-1 ${night ? 'bg-blueGeom font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              Night
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Section 2: Safe speeds */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
-          <div className="flex items-center justify-between text-xs text-textSecondary">
-            <span>Curve Safe Speed</span>
-            <TagChip tag="Calculated" />
-          </div>
-          <div className="mt-1 text-2xl font-bold text-blueGeom-ink">
-            {ss.curve_safe_speed_kmh != null ? `${ss.curve_safe_speed_kmh} km/h` : 'Straight road'}
-          </div>
-          <div className="mt-1 text-xs text-textSecondary">
-            Posted limit: {ss.posted_speed_limit_kmh} km/h
-            {ss.safe_speed_violation ? ` (+${ss.exceedance_kmh} km/h excess)` : ' (within limit)'}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
-          <div className="flex items-center justify-between text-xs text-textSecondary">
-            <span>Straight / Section Safe Speed</span>
-            <TagChip tag="Calculated" />
-          </div>
-          <div className="mt-1 text-2xl font-bold text-blueGeom-ink">
-            {ss.straight_safe_speed_kmh ?? ss.recommended_safe_speed_kmh} km/h
-          </div>
-          <div className="mt-1 text-xs text-textSecondary">
-            Overall recommended: {ss.recommended_safe_speed_kmh} km/h
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-borderTone bg-panelInset p-4">
-          <div className="flex items-center justify-between text-xs text-textSecondary">
-            <span>Required Deceleration Zone</span>
-            <TagChip tag="Calculated" />
-          </div>
-          <div className="mt-1 text-2xl font-bold text-textPrimary">
-            {data.safe_transition_zone_m} m
-          </div>
-          <div className="mt-1 text-xs text-textSecondary">
-            Panic decel without warning: {data.panic_braking_decel_mps2} m/s²
-          </div>
-        </div>
-      </div>
-
-      {/* Section 3: Deceleration Ladder */}
-      <div className="space-y-3 rounded-xl border border-borderTone bg-panelInset p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-textPrimary">Speed-Step Deceleration Ladder</h3>
-          <TagChip tag="Suggested" />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {(data.ladder || []).map((step) => (
-            <button
-              key={step.step_index}
-              type="button"
-              onClick={() => setSelectedStep(step)}
-              className={`flex flex-col items-center rounded-lg border px-3 py-2 text-xs ${
-                selectedStep?.step_index === step.step_index
-                  ? 'border-blueGeom bg-blueGeom-soft text-blueGeom-ink font-semibold'
-                  : 'border-borderTone bg-panelRaised text-textSecondary'
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
+                night ? 'border-gold bg-gold-soft text-gold-ink' : 'border-borderStrong bg-panelInset text-textSecondary'
               }`}
             >
-              <span>~{step.distance_before_curve_m} m</span>
-              <span className="font-bold text-textPrimary">{step.target_speed_kmh} km/h</span>
+              {night ? <Moon className="h-3.5 w-3.5" aria-hidden="true" /> : <Sun className="h-3.5 w-3.5" aria-hidden="true" />}
+              <span>{night ? 'Night' : 'Day'}</span>
             </button>
-          ))}
+          </div>
+        }
+      />
+
+      {/* Row 3: Safe speed & deceleration ladder | Night visibility */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Left: Safe Speed & Deceleration Ladder */}
+        <div className="space-y-3 rounded-xl border border-borderTone bg-panelInset p-4 lg:col-span-6">
+          <div className="flex items-center justify-between">
+            <span className="text-body font-semibold text-textPrimary">Safe Speed &amp; Deceleration Ladder</span>
+            <TagChip tag="Calculated" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className={`rounded-lg border p-3 ${ss.safe_speed_violation ? 'border-redDanger-line bg-redDanger-soft' : 'border-borderTone bg-panel'}`}>
+              <div className="text-caption text-textSecondary">Curve Safe Speed</div>
+              <div className={`num-tabular mt-0.5 text-xl font-bold ${ss.safe_speed_violation ? 'text-redDanger-ink' : 'text-tealSafe-ink'}`}>
+                {ss.curve_safe_speed_kmh != null ? `${ss.curve_safe_speed_kmh} km/h` : 'Straight road'}
+              </div>
+              <div className="text-caption text-textSecondary">
+                Posted {ss.posted_speed_limit_kmh} km/h
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-borderTone bg-panel p-3">
+              <div className="text-caption text-textSecondary">Transition Zone</div>
+              <div className="num-tabular mt-0.5 text-xl font-bold text-textPrimary">
+                {data.safe_transition_zone_m} m
+              </div>
+              <div className="text-caption text-textSecondary">
+                Panic decel {data.panic_braking_decel_mps2} m/s&sup2;
+              </div>
+            </div>
+          </div>
+
+          {(data.ladder || []).length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(data.ladder || []).map((step) => (
+                  <button
+                    key={step.step_index}
+                    type="button"
+                    onClick={() => setSelectedStep(step)}
+                    className={`flex flex-col items-center rounded-lg border px-2.5 py-1.5 text-caption ${
+                      selectedStep?.step_index === step.step_index
+                        ? 'border-gold bg-gold-soft font-semibold text-gold-ink'
+                        : 'border-borderTone bg-panel text-textSecondary'
+                    }`}
+                  >
+                    <span>~{step.distance_before_curve_m} m</span>
+                    <span className="num-tabular font-bold text-textPrimary">{step.target_speed_kmh} km/h</span>
+                  </button>
+                ))}
+              </div>
+              {selectedStep && (
+                <div className="rounded-lg border border-borderTone bg-panel p-2.5 text-caption text-textSecondary">
+                  <strong className="text-textPrimary">~{selectedStep.distance_before_curve_m} m ({selectedStep.target_speed_kmh} km/h): </strong>
+                  {selectedStep.prescribed_cue}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {selectedStep && (
-          <div className="rounded-lg border border-blueGeom-line bg-blueGeom-soft p-3 text-xs text-textPrimary">
-            <strong>At ~{selectedStep.distance_before_curve_m} m ({selectedStep.target_speed_kmh} km/h): </strong>
-            {selectedStep.prescribed_cue}. {selectedStep.rationale}
+        {/* Right: Night Visibility */}
+        <div className="space-y-3 rounded-xl border border-borderTone bg-panelInset p-4 lg:col-span-6">
+          <div className="flex items-center justify-between">
+            <span className="text-body font-semibold text-textPrimary">Night Visibility &amp; Stud Plan</span>
+            <TagChip tag="Assumed" />
           </div>
-        )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-lg border border-borderTone bg-panel p-3">
+              <div className="text-caption text-textSecondary">IRC:35 Stud Count</div>
+              <div className="num-tabular mt-0.5 text-xl font-bold text-gold-ink">
+                {studPlan?.stud_count != null ? `${studPlan.stud_count} studs` : '--'}
+              </div>
+              <div className="text-caption text-textSecondary">
+                {studPlan?.spacing_m != null ? `@ ${studPlan.spacing_m} m spacing` : 'Curve / straight delineation'}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-borderTone bg-panel p-3">
+              <div className="text-caption text-textSecondary">Solar Stud Estimate</div>
+              <div className="num-tabular mt-0.5 text-xl font-bold text-textPrimary">
+                {studPlan?.solar_total_cost_inr != null ? formatINR(studPlan.solar_total_cost_inr) : '--'}
+              </div>
+              <div className="text-caption text-textSecondary">
+                {studPlan?.reflective_total_cost_inr != null ? `Reflective: ${formatINR(studPlan.reflective_total_cost_inr)}` : 'Unit rates Assumed'}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-borderTone bg-panel p-3 text-caption text-textSecondary">
+            <div>
+              <strong className="text-textPrimary">Street lighting: </strong>
+              {twin?.road?.street_lit ? 'Street lights present along corridor.' : 'Unlit road — low-beam range limits night stopping distance; solar studs & chevrons recommended.'}
+            </div>
+            {nightVis?.headlight_overrun_note && (
+              <div className="mt-1 text-redDanger-ink">{nightVis.headlight_overrun_note}</div>
+            )}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {selectedStep?.rationale && (
+        <Disclosure title="Details: deceleration ladder rationale & physics basis" defaultOpen={false}>
+          <p className="text-caption text-textSecondary">{selectedStep.rationale}</p>
+        </Disclosure>
+      )}
+    </Card>
   );
 }

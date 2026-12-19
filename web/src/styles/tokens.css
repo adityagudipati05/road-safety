@@ -87,6 +87,13 @@
   --contrast-on-accent: #0A0A0A;
   --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.45);
 
+  /* ── 3-Tier Type Scale & 8px Spacing Grid ── */
+  --type-title: 1.125rem;
+  --type-body: 0.875rem;
+  --type-caption: 0.75rem;
+  --space-grid: 8px;
+  --radius-card: 16px;
+
   /* ── Gradients ── */
   --grad-risk: linear-gradient(90deg, var(--teal) 0%, var(--amber) 45%, var(--orange) 72%, var(--red) 100%);
   --grad-night: radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.08), transparent 46%),

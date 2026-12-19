@@ -1,10 +1,25 @@
 import React, { useState } from 'react';
-import { Camera, Compass, Eye, HelpCircle, Layers, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import {
+  CheckSquare,
+  ChevronDown,
+  Compass,
+  Eye,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Square,
+  Sun,
+} from 'lucide-react';
+import { Drawer } from '../components/ui.jsx';
 import { TagChip } from '../components/TagChip.jsx';
+import { formatINR } from '../utils/format.js';
 
 export function ControlBar({
   spec,
-  sim,
   scenarioParams,
   onChangeScenario,
   viewMode = 'current',
@@ -18,130 +33,408 @@ export function ControlBar({
   overrideLimit,
   onChangeOverrideLimit,
 }) {
-  const [showLayers, setShowLayers] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fixesPopoverOpen, setFixesPopoverOpen] = useState(false);
 
   const sc = spec?.scenario || {};
   const src = sc.source || {};
-  const worldLen = Number(spec?.world?.length_m || 1000);
-  const windows = spec?.road_users?.village_windows || [];
-
-  const applyPreset = (patch) => {
-    const { view, ...rest } = patch;
-    if (view && onChangeViewMode) {
-      onChangeViewMode(view);
-    }
-    if (Object.keys(rest).length > 0 || !view) {
-      onChangeScenario({ ...scenarioParams, ...rest });
-    }
-  };
+  const hr = Number(sc.hour ?? 11);
+  const isNight = hr >= 18 || hr < 6;
+  const allProposed = spec?.furniture?.proposed || [];
+  const totalProposedCost = allProposed
+    .filter((f) => proposedFixes.includes(f.id))
+    .reduce((acc, f) => acc + Number(f.cost_inr || 0), 0);
 
   return (
-    <div data-testid="sim-F30-controls" className="space-y-2.5 rounded-2xl border border-borderTone bg-panel p-3.5 text-xs">
-      {/* Row 1: Playback, Camera, Speed, Presets, Layer & Help triggers */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => sim.setPlaying((p) => !p)}
-            aria-pressed={sim.playing}
-            className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 font-semibold text-bg"
+    <>
+      {/* Slim Scenario Bar (6 primary controls above Scene) */}
+      <div
+        data-testid="sim-F30-controls"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-borderTone bg-panel px-3 py-2 text-caption"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 1. View: Before | After | Both */}
+          <div
+            data-testid="sim-F24-compare"
+            title="Compare the current road (Before) against selected fixes (After)"
+            className="flex items-center gap-0.5 rounded-lg border border-borderStrong bg-panelInset p-0.5"
           >
-            {sim.playing ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-            <span>{sim.playing ? 'Pause' : 'Play'}</span>
-          </button>
-          <button type="button" onClick={sim.stepBackward} aria-label="Step back" className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line">
-            <SkipBack className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={sim.stepForward} aria-label="Step forward" className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line">
-            <SkipForward className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onClick={() => sim.resetTo(0)} aria-label="Replay" className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line">
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-
-          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
-            {[0.5, 1, 2, 4, 8].map((sp) => (
+            {[
+              ['current', 'Before'],
+              ['proposed', 'After'],
+              ['split', 'Both'],
+            ].map(([vm, lbl]) => (
               <button
-                key={sp}
+                key={vm}
                 type="button"
-                onClick={() => sim.setSpeedMult(sp)}
-                aria-pressed={sim.speedMult === sp}
-                className={`rounded px-1.5 py-0.5 font-medium ${sim.speedMult === sp ? 'bg-gold text-bg font-bold' : 'text-textSecondary'}`}
+                onClick={() => onChangeViewMode?.(vm)}
+                aria-pressed={viewMode === vm}
+                className={`rounded-md px-2.5 py-1 ${
+                  viewMode === vm ? 'bg-gold font-semibold text-bg' : 'text-textSecondary hover:text-textPrimary'
+                }`}
               >
-                {sp}x
+                {lbl}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
-            <Camera className="ml-1 h-3.5 w-3.5 text-blueGeom-ink" aria-hidden="true" />
-            {['follow', 'chase', 'overview'].map((cam) => (
-              <button
-                key={cam}
-                type="button"
-                onClick={() => sim.setCameraMode(cam)}
-                aria-pressed={sim.cameraMode === cam}
-                className={`rounded px-2 py-0.5 capitalize ${sim.cameraMode === cam ? 'bg-blueGeom text-bg font-semibold' : 'text-textSecondary'}`}
-              >
-                {cam}
-              </button>
-            ))}
-          </div>
-
+          {/* 2. Time: Day / Night */}
           <button
             type="button"
-            onClick={sim.jumpNextHazard}
-            className="inline-flex items-center gap-1 rounded-lg border border-orangeAccent-line bg-orangeAccent-soft px-2.5 py-1 font-semibold text-orangeAccent-ink"
+            aria-label="Toggle Day or Night"
+            aria-pressed={isNight}
+            onClick={() => onChangeScenario({ ...scenarioParams, hour: isNight ? 11 : 22 })}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium ${
+              isNight
+                ? 'border-gold-line bg-gold-soft text-gold-ink'
+                : 'border-borderStrong bg-panelInset text-textPrimary'
+            }`}
           >
-            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Hazard jump</span>
+            {isNight ? <Moon className="h-3.5 w-3.5" aria-hidden="true" /> : <Sun className="h-3.5 w-3.5" aria-hidden="true" />}
+            <span>{isNight ? 'Night' : 'Day'}</span>
           </button>
+
+          {/* 3. Weather */}
+          <select
+            aria-label="Weather condition"
+            value={sc.weather || 'clear'}
+            onChange={(e) => onChangeScenario({ ...scenarioParams, weather: e.target.value })}
+            className="rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-textPrimary"
+          >
+            <option value="clear">Weather: Clear</option>
+            <option value="rain">Weather: Rain</option>
+            <option value="fog">Weather: Fog</option>
+            <option value="dust">Weather: Dust</option>
+          </select>
+
+          {/* 4. Vehicle */}
+          <select
+            aria-label="Vehicle type"
+            data-testid="sim-F11-vehicle"
+            value={sc.vehicle || 'car'}
+            onChange={(e) => onChangeScenario({ ...scenarioParams, vehicle: e.target.value })}
+            className="rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-textPrimary"
+          >
+            <option value="car">Vehicle: Car</option>
+            <option value="truck">Vehicle: Truck</option>
+            <option value="two_wheeler">Vehicle: Two-wheeler</option>
+            <option value="tractor">Vehicle: Tractor</option>
+          </select>
+
+          {/* 5. Driver */}
+          <select
+            aria-label="Driver behaviour"
+            data-testid="sim-F08-enforcement"
+            value={sc.driver || 'compliant'}
+            onChange={(e) => onChangeScenario({ ...scenarioParams, driver: e.target.value })}
+            className="rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-textPrimary"
+          >
+            <option value="compliant">Driver: Compliant</option>
+            <option value="v85">Driver: Observed v85</option>
+            <option value="overspeed">Driver: Overspeed +20%</option>
+          </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Case-supported presets */}
-          {[
-            ['As described', {}],
-            ['Night + rain + truck', { vehicle: 'truck', hour: 22, weather: 'rain', season: 'monsoon' }],
-            ['Peak school hour', { hour: 8, weather: 'clear', season: 'dry' }],
-            ['Fog morning', { hour: 6, weather: 'fog' }],
-            ['Proposed fixes', { view: 'proposed' }],
-          ].map(([lbl, patch]) => (
-            <button
-              key={lbl}
-              type="button"
-              onClick={() => applyPreset(patch)}
-              className="rounded-lg border border-borderStrong bg-panelInset px-2 py-1 text-[11px] text-textSecondary hover:border-gold-line hover:text-gold-ink"
-            >
-              {lbl}
-            </button>
-          ))}
-
-          <button
-            type="button"
-            onClick={() => setShowLayers((s) => !s)}
-            aria-pressed={showLayers}
-            className="inline-flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1 text-textPrimary"
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Layers</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowHelp((s) => !s)}
-            aria-label="Keyboard shortcuts help"
-            className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textSecondary hover:text-textPrimary"
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {/* 6. Settings drawer button */}
+        <button
+          type="button"
+          data-testid="sim-settings-btn"
+          onClick={() => setSettingsOpen(true)}
+          aria-expanded={settingsOpen}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-borderStrong bg-panelInset px-3 py-1.5 font-semibold text-textPrimary hover:border-gold-line"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
+          <span>Settings</span>
+          {proposedFixes.length > 0 && (
+            <span className="rounded-full bg-gold-soft px-1.5 py-0.5 text-[11px] font-bold text-gold-ink">
+              {proposedFixes.length}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Row 2: Scrubber + Scenario switches (Vehicle, Hour, Weather, Season, Driver, View, Limit) */}
-      <div className="flex flex-wrap items-center gap-3 border-t border-borderTone pt-2.5">
-        <div className="flex min-w-[180px] flex-1 items-center gap-2">
-          <span className="text-textSecondary">Pos {sim.telemetry.sM}/{worldLen}m</span>
+      {/* Settings Side Drawer: fixes popover, camera lock, speed limit, season, layers, conditions, help */}
+      <Drawer
+        open={settingsOpen}
+        onClose={() => {
+          setSettingsOpen(false);
+          setFixesPopoverOpen(false);
+        }}
+        title="Simulation Settings"
+        subtitle="Treatments, camera lock, visibility layers & assumptions"
+      >
+        {/* Fixes applied (N) button -> Checklist Popover */}
+        <div className="relative space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-caption font-semibold text-textSecondary">Proposed Fixes</span>
+            <TagChip tag="Assumed" />
+          </div>
+          <button
+            type="button"
+            data-testid="sim-fixes-popover-btn"
+            aria-expanded={fixesPopoverOpen}
+            onClick={() => setFixesPopoverOpen((o) => !o)}
+            className="flex w-full items-center justify-between rounded-xl border border-gold-line bg-panelInset px-3 py-2 text-body font-semibold text-textPrimary"
+          >
+            <span>Fixes applied ({proposedFixes.length}) &middot; {formatINR(totalProposedCost)}</span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${fixesPopoverOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+
+          {fixesPopoverOpen && (
+            <div
+              data-testid="sim-fixes-popover"
+              className="space-y-1.5 rounded-xl border border-borderStrong bg-panelRaised p-2.5"
+            >
+              {allProposed.length === 0 ? (
+                <div className="text-caption text-textSecondary">No additional proposed fixes for this corridor.</div>
+              ) : (
+                allProposed.map((fx) => {
+                  const active = proposedFixes.includes(fx.id);
+                  return (
+                    <button
+                      key={fx.id}
+                      type="button"
+                      onClick={() => onToggleFix?.(fx.id)}
+                      aria-pressed={active}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-caption ${
+                        active ? 'border-gold-line bg-gold-soft text-textPrimary' : 'border-borderTone bg-panelInset text-textSecondary'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {active ? (
+                          <CheckSquare className="h-3.5 w-3.5 text-gold-ink" aria-hidden="true" />
+                        ) : (
+                          <Square className="h-3.5 w-3.5 text-textMuted" aria-hidden="true" />
+                        )}
+                        <span className="font-medium">{fx.name}</span>
+                      </span>
+                      <span className="num-tabular shrink-0 text-gold-ink">{formatINR(fx.cost_inr)}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Camera lock */}
+        <div className="space-y-1.5 border-t border-borderTone pt-3">
+          <div className="text-caption font-semibold text-textSecondary">Camera lock (Both view)</div>
+          <div
+            data-testid="sim-camera-lock"
+            className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-1 text-caption"
+          >
+            {[
+              ['synced', 'Synced'],
+              ['leader', 'Leader'],
+              ['independent', 'Independent'],
+            ].map(([lk, lbl]) => (
+              <button
+                key={lk}
+                type="button"
+                onClick={() => onChangeCameraLock?.(lk)}
+                aria-pressed={cameraLock === lk}
+                className={`flex-1 rounded px-2 py-1 ${
+                  cameraLock === lk ? 'bg-gold font-semibold text-bg' : 'text-textSecondary'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Season & Hour & Posted speed limit override */}
+        <div className="grid grid-cols-2 gap-3 border-t border-borderTone pt-3 text-caption">
+          <div className="space-y-1">
+            <div className="font-semibold text-textSecondary">Season</div>
+            <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+              {['dry', 'monsoon'].map((sn) => (
+                <button
+                  key={sn}
+                  type="button"
+                  onClick={() => onChangeScenario({ ...scenarioParams, season: sn })}
+                  aria-pressed={sc.season === sn}
+                  className={`flex-1 rounded px-2 py-1 capitalize ${
+                    sc.season === sn ? 'bg-gold font-semibold text-bg' : 'text-textSecondary'
+                  }`}
+                >
+                  {sn}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="space-y-1">
+            <span className="block font-semibold text-textSecondary">After limit (km/h)</span>
+            <input
+              type="number"
+              min={20}
+              max={120}
+              step={5}
+              aria-label="Speed limit what-if stepper"
+              value={overrideLimit ?? spec?.posted_speed_limit_kmh ?? ''}
+              onChange={(e) => onChangeOverrideLimit(Number(e.target.value))}
+              className="w-full rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 text-textPrimary"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-1 border-t border-borderTone pt-3 text-caption">
+          <div className="flex justify-between">
+            <span className="font-semibold text-textSecondary">Time of day</span>
+            <span className="text-textPrimary">{hr}:00 ({isNight ? 'Night' : 'Day'})</span>
+          </div>
+          <input
+            type="range"
+            aria-label="Time of day hour"
+            min={0}
+            max={23}
+            value={hr}
+            onChange={(e) => onChangeScenario({ ...scenarioParams, hour: Number(e.target.value) })}
+            className="w-full accent-gold"
+          />
+        </div>
+
+        {/* Layers */}
+        <div className="space-y-2 border-t border-borderTone pt-3 text-caption">
+          <div className="font-semibold text-textSecondary">Canvas Layers</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ['geometry', 'Geometry & Surface'],
+              ['defects', 'Defects (Illustrative)'],
+              ['furniture', 'Furniture & Lights'],
+              ['ladder', 'Decel Ladder'],
+              ['users', 'Traffic & Pedestrians'],
+              ['visibility', 'Visibility & Fog'],
+              ['annotations', 'Annotations'],
+            ].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                data-testid={k === 'furniture' ? 'sim-F14-furniture' : k === 'defects' ? 'sim-F06-defects' : undefined}
+                onClick={() => onToggleLayer(k)}
+                aria-pressed={layers[k]}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 ${
+                  layers[k] ? 'border-tealSafe-line bg-tealSafe-soft text-tealSafe-ink' : 'border-borderTone text-textMuted'
+                }`}
+              >
+                <Eye className="h-3 w-3" aria-hidden="true" />
+                <span>{lbl}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Conditions used & Assumptions */}
+        <div data-testid="sim-F28-assumptions" className="space-y-1.5 border-t border-borderTone pt-3 text-caption text-textSecondary">
+          <div className="font-semibold text-textPrimary">Conditions used &amp; Assumptions</div>
+          <div className="flex flex-wrap gap-2">
+            <span>Vehicle: {sc.vehicle} ({src.vehicle || 'Calculated'})</span>
+            <span>Time: {sc.hour}:00 ({src.hour || 'Calculated'})</span>
+            <span>Weather: {sc.weather} ({src.weather || 'Calculated'})</span>
+            <span>Season: {sc.season} ({src.season || 'Calculated'})</span>
+          </div>
+          <div data-testid="sim-F18-village" className="text-textSecondary">
+            Village peak windows:{' '}
+            {(spec?.road_users?.village_windows || []).length > 0
+              ? spec.road_users.village_windows.map((w) => `${w.label} (${w.start_hour}-${w.end_hour}h)`).join(' · ')
+              : 'None active'}
+          </div>
+          <div className="text-textMuted">
+            Fix unit costs and effect sizes come from config/fixes.yaml and config/sim.yaml (Assumed).
+          </div>
+        </div>
+
+        {/* Keyboard shortcuts */}
+        <div className="rounded-xl border border-borderTone bg-panelInset p-3 text-caption text-textSecondary">
+          <strong className="text-textPrimary">Shortcuts:</strong> Space Play/Pause &middot; Left/Right Step &middot; [ / ] Speed &middot; C Camera &middot; V Vehicle &middot; N Night &middot; R Rain &middot; H Next Hazard
+        </div>
+      </Drawer>
+    </>
+  );
+}
+
+export function PlaybackBar({ spec, sim }) {
+  const worldLen = Number(spec?.world?.length_m || 1000);
+  const hazards = sim.hazards || [];
+
+  return (
+    <div
+      data-testid="sim-playback-bar"
+      className="flex flex-wrap items-center gap-3 rounded-2xl border border-borderTone bg-panel px-3 py-2 text-caption"
+    >
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => sim.setPlaying((p) => !p)}
+          aria-pressed={sim.playing}
+          className="inline-flex items-center gap-1 rounded-lg bg-gold px-3 py-1.5 font-semibold text-bg"
+        >
+          {sim.playing ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+          <span>{sim.playing ? 'Pause' : 'Play'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={sim.stepBackward}
+          aria-label="Step back"
+          className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line"
+        >
+          <SkipBack className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={sim.stepForward}
+          aria-label="Step forward"
+          className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line"
+        >
+          <SkipForward className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => sim.resetTo(0)}
+          aria-label="Replay"
+          className="rounded-lg border border-borderStrong bg-panelInset p-1.5 text-textPrimary hover:border-gold-line"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Speed multiplier */}
+      <div className="flex items-center gap-0.5 rounded-lg border border-borderStrong bg-panelInset p-0.5">
+        {[0.5, 1, 2, 4, 8].map((sp) => (
+          <button
+            key={sp}
+            type="button"
+            onClick={() => sim.setSpeedMult(sp)}
+            aria-pressed={sim.speedMult === sp}
+            className={`rounded px-1.5 py-0.5 font-medium ${sim.speedMult === sp ? 'bg-gold font-bold text-bg' : 'text-textSecondary'}`}
+          >
+            {sp}x
+          </button>
+        ))}
+      </div>
+
+      {/* Scrubbable timeline with hazard ticks */}
+      <div className="relative flex min-w-[180px] flex-1 items-center gap-2">
+        <span className="num-tabular shrink-0 text-textSecondary">
+          {sim.telemetry.sM}/{worldLen} m
+        </span>
+        <div className="relative flex-1 pt-1">
+          <div aria-hidden="true" className="pointer-events-none relative mb-0.5 h-1.5 w-full">
+            {hazards.map((hz, i) => {
+              const pct = Math.max(0, Math.min(100, (hz.m / Math.max(1, worldLen)) * 100));
+              const col = hz.label === 'Curve' ? 'bg-redDanger' : hz.label === 'Village crossing' ? 'bg-gold' : 'bg-amberAccent';
+              return (
+                <span
+                  key={`${hz.label}-${i}`}
+                  title={`${hz.label} (${hz.m} m)`}
+                  className={`absolute top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full ${col}`}
+                  style={{ left: `${pct}%` }}
+                />
+              );
+            })}
+          </div>
           <input
             type="range"
             aria-label="Corridor position scrubber"
@@ -149,209 +442,19 @@ export function ControlBar({
             max={worldLen}
             value={sim.telemetry.sM}
             onChange={(e) => sim.resetTo(Number(e.target.value))}
-            className="flex-1 accent-gold"
+            className="w-full accent-gold"
           />
         </div>
-
-        <div data-testid="sim-F11-vehicle" className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
-          {['car', 'truck', 'two_wheeler', 'tractor'].map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => onChangeScenario({ ...scenarioParams, vehicle: v })}
-              aria-pressed={sc.vehicle === v}
-              className={`rounded px-2 py-0.5 capitalize ${sc.vehicle === v ? 'bg-gold font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              {v.replace('_', ' ')}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-textSecondary">Hour {sc.hour}:00 ({Number(sc.hour) >= 18 || Number(sc.hour) < 6 ? 'Night' : 'Day'})</span>
-          <input
-            type="range"
-            aria-label="Time of day hour"
-            min={0}
-            max={23}
-            value={Number(sc.hour ?? 11)}
-            onChange={(e) => onChangeScenario({ ...scenarioParams, hour: Number(e.target.value) })}
-            className="w-24 accent-amberAccent"
-          />
-        </div>
-
-        <select
-          aria-label="Weather condition"
-          value={sc.weather || 'clear'}
-          onChange={(e) => onChangeScenario({ ...scenarioParams, weather: e.target.value })}
-          className="rounded-lg border border-borderStrong bg-panelInset px-2 py-1 text-textPrimary"
-        >
-          <option value="clear">Weather: Clear</option>
-          <option value="rain">Weather: Rain</option>
-          <option value="fog">Weather: Fog</option>
-          <option value="dust">Weather: Dust</option>
-        </select>
-
-        <div className="flex gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5">
-          {['dry', 'monsoon'].map((sn) => (
-            <button
-              key={sn}
-              type="button"
-              onClick={() => onChangeScenario({ ...scenarioParams, season: sn })}
-              aria-pressed={sc.season === sn}
-              className={`rounded px-2 py-0.5 capitalize ${sc.season === sn ? 'bg-blueGeom font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              {sn}
-            </button>
-          ))}
-        </div>
-
-        <select
-          aria-label="Driver behaviour"
-          data-testid="sim-F08-enforcement"
-          value={sc.driver || 'compliant'}
-          onChange={(e) => onChangeScenario({ ...scenarioParams, driver: e.target.value })}
-          className="rounded-lg border border-borderStrong bg-panelInset px-2 py-1 text-textPrimary"
-        >
-          <option value="compliant">Driver: Compliant</option>
-          <option value="v85">Driver: Observed v85</option>
-          <option value="overspeed">Driver: Overspeed +20%</option>
-        </select>
-
-        <div
-          data-testid="sim-F24-compare"
-          title="Compare the current road (Before) side by side with selected fixes (After)"
-          className="flex flex-wrap items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5"
-        >
-          <span className="pl-1.5 pr-1 text-[11px] font-semibold text-textSecondary">Compare</span>
-          {[
-            ['current', 'Before'],
-            ['proposed', 'After'],
-            ['split', 'Before + After'],
-          ].map(([vm, lbl]) => (
-            <button
-              key={vm}
-              type="button"
-              onClick={() => onChangeViewMode?.(vm)}
-              aria-pressed={viewMode === vm}
-              className={`rounded px-2 py-0.5 ${viewMode === vm ? 'bg-violetSim font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
-
-        <div
-          data-testid="sim-camera-lock"
-          title="Synced keeps both panes showing the exact same road hazard; Leader tracks whichever car is ahead; Independent follows each car separately"
-          className="flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset p-0.5"
-        >
-          <span className="pl-1.5 pr-1 text-[11px] font-semibold text-textSecondary">Camera lock</span>
-          {[
-            ['synced', 'Synced'],
-            ['leader', 'Leader'],
-            ['independent', 'Independent'],
-          ].map(([lk, lbl]) => (
-            <button
-              key={lk}
-              type="button"
-              onClick={() => onChangeCameraLock?.(lk)}
-              aria-pressed={cameraLock === lk}
-              className={`rounded px-2 py-0.5 ${cameraLock === lk ? 'bg-tealSafe font-semibold text-bg' : 'text-textSecondary'}`}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
-
-        <label className="inline-flex items-center gap-1 text-textSecondary">
-          <span>Limit:</span>
-          <input
-            type="number"
-            min={20}
-            max={120}
-            step={5}
-            aria-label="Speed limit what-if stepper"
-            value={overrideLimit ?? spec?.posted_speed_limit_kmh ?? ''}
-            onChange={(e) => onChangeOverrideLimit(Number(e.target.value))}
-            className="w-16 rounded border border-borderStrong bg-panelInset px-1.5 py-0.5 text-textPrimary"
-          />
-          <span>km/h</span>
-        </label>
       </div>
 
-      {/* Conditions Provenance Strip + Proposed Fix Toggles */}
-      <div data-testid="sim-F28-assumptions" className="space-y-2 border-t border-borderTone pt-2 text-[11px] text-textSecondary">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-textPrimary">Conditions used:</span>
-            <span>Vehicle: {sc.vehicle} <TagChip tag={src.vehicle || 'Unspecified'} /></span>
-            <span>Time: {sc.hour}:00 <TagChip tag={src.hour || 'Unspecified'} /></span>
-            <span>Weather: {sc.weather} <TagChip tag={src.weather || 'Unspecified'} /></span>
-            <span>Season: {sc.season} <TagChip tag={src.season || 'Unspecified'} /></span>
-            {spec?.furniture?.camera && <span className="text-violetSim-ink">Camera enforcement zone active</span>}
-          </div>
-          {windows.length > 0 && (
-            <span data-testid="sim-F18-village" className={windows.some((w) => w.in_peak) ? 'font-semibold text-orangeAccent-ink' : 'text-textMuted'}>
-              Peak windows: {windows.map((w) => `${w.label} (${w.start_hour}-${w.end_hour}h -> ${w.suggested_speed_kmh} km/h)`).join(' · ')}
-            </span>
-          )}
-        </div>
-
-        {(spec?.furniture?.proposed || []).length > 0 && onToggleFix && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-semibold text-textPrimary">Proposed fixes:</span>
-            {(spec.furniture.proposed || []).map((fx) => {
-              const on = proposedFixes.includes(fx.id);
-              return (
-                <button
-                  key={fx.id}
-                  type="button"
-                  onClick={() => onToggleFix(fx.id)}
-                  aria-pressed={on}
-                  className={`rounded-lg border px-2 py-0.5 text-[11px] transition-colors ${
-                    on ? 'border-gold bg-gold font-semibold text-bg' : 'border-borderStrong bg-panelInset text-textSecondary hover:border-gold-line'
-                  }`}
-                >
-                  {fx.name}
-                </button>
-              );
-            })}
-            <TagChip tag="Assumed" />
-          </div>
-        )}
-      </div>
-
-      {showLayers && (
-        <div className="flex flex-wrap gap-2 rounded-lg border border-borderStrong bg-panelInset p-2">
-          {[
-            ['geometry', 'Geometry & Surface'],
-            ['defects', 'Defects (Illustrative)'],
-            ['furniture', 'Furniture & Lights'],
-            ['ladder', 'Decel Ladder'],
-            ['users', 'Traffic & Pedestrians'],
-            ['visibility', 'Visibility & Fog'],
-            ['annotations', 'SHAP & Flags'],
-          ].map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              data-testid={k === 'furniture' ? 'sim-F14-furniture' : k === 'defects' ? 'sim-F06-defects' : undefined}
-              onClick={() => onToggleLayer(k)}
-              aria-pressed={layers[k]}
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${layers[k] ? 'border-tealSafe bg-tealSafe-soft text-tealSafe-ink' : 'border-borderTone text-textMuted'}`}
-            >
-              <Eye className="h-3 w-3" /> {lbl}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {showHelp && (
-        <div className="rounded-lg border border-gold-line bg-gold-soft p-2.5 text-[11px] text-textPrimary">
-          <strong>Shortcuts:</strong> Space Play/Pause · Arrow Left/Right Step · [ / ] Speed · C Camera · V Vehicle · N Night · R Rain · H Next Hazard
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={sim.jumpNextHazard}
+        className="inline-flex items-center gap-1 rounded-lg border border-borderStrong bg-panelInset px-2.5 py-1.5 font-semibold text-gold-ink hover:border-gold-line"
+      >
+        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Next hazard</span>
+      </button>
     </div>
   );
 }

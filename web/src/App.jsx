@@ -1,17 +1,31 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CaseProvider } from './context/CaseContext.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { WorkspaceTab } from './tabs/WorkspaceTab.jsx';
 import { SimulationTab } from './tabs/SimulationTab.jsx';
 import bgRoad from './assets/bg-road.jpg';
 
+function ScrollResetOnRoute() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0);
+      const id = requestAnimationFrame(() => window.scrollTo(0, 0));
+      return () => cancelAnimationFrame(id);
+    }
+    return undefined;
+  }, [pathname, hash]);
+  return null;
+}
+
 export default function App() {
   return (
     <CaseProvider>
       <BrowserRouter>
+        <ScrollResetOnRoute />
         <div className="relative flex min-h-screen flex-col text-textPrimary">
-          {/* Blurred full-viewport background layer */}
+          {/* Toned-down blurred full-viewport background layer */}
           <div
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-bg select-none"
@@ -19,9 +33,9 @@ export default function App() {
             <img
               src={bgRoad}
               alt=""
-              className="h-full w-full scale-105 object-cover object-center opacity-40 blur-lg"
+              className="h-full w-full scale-105 object-cover object-center opacity-15 blur-xl"
             />
-            <div className="absolute inset-0 bg-bg opacity-45" />
+            <div className="absolute inset-0 bg-bg opacity-75" />
             <div
               className="absolute inset-0"
               style={{ backgroundImage: 'var(--grad-night)' }}
