@@ -29,6 +29,7 @@ export function SimulationTab() {
     weather: searchParams.get('weather') || '',
     season: searchParams.get('season') || '',
     driver: searchParams.get('driver') || '',
+    progressive_layout: false,
   });
   const [viewMode, setViewMode] = useState(() => searchParams.get('view') || 'current');
   const [cameraLock, setCameraLock] = useState('synced');

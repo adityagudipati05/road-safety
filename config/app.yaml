@@ -79,3 +79,9 @@ llm:
   temperature: 0.1
   strict_number_verification: true
   note: "Rules and formulas decide first. Groq LLM only phrases verified explanations from structured inputs, with deterministic template fallback when offline or if number validation fails."
+
+slow_vehicle_conspicuity:
+  min_slow_vehicle_share: 0.08
+  min_night_share: 0.25
+  tag: Assumed
+  citation: "Assumed placeholder (CMVR rear reflective tape kits for slow tractors/carts on night corridors)"

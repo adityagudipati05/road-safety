@@ -62,11 +62,77 @@ def build_work_order(twin: Dict[str, Any]) -> Dict[str, Any]:
         "total_cost_inr": bundle["total_cost_inr"],
         "expected_fs_avoided_yr": bundle["expected_fs_avoided_yr"],
         "surface_advice": twin["surface"]["recommended_surface"]["name"],
+        "advisories": _collect_advisories(twin),
+        "vehicle_side_items": _collect_vehicle_side_items(twin),
+        "lifecycle_summary": _collect_lifecycle_summary(twin, bundle["fix_ids"]),
+        "off_grid": twin.get("off_grid", {"enabled": False, "excluded": []}),
         "disclaimer": (
             "Simulated data (seed 2026) and Assumed unit rates/effect sizes (config/fixes.yaml). "
             "Verify against state PWD Schedule of Rates, supplier quotes, and IRC codes before execution."
         ),
     }
+
+
+def _collect_advisories(twin: Dict[str, Any]) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    prog = (twin.get("decel_ladder") or {}).get("progressive_layout")
+    if prog and prog.get("strip_count"):
+        out.append({"feature": "F1 Habit-proof stagger", "text": prog.get("reason", ""), "tag": "Assumed"})
+    vru = twin.get("vru") or {}
+    if vru.get("village_peak_windows"):
+        out.append(
+            {
+                "feature": "F2 Village peak schedule",
+                "text": f"{len(vru['village_peak_windows'])} peak/haat speed window(s) configured.",
+                "tag": "Assumed",
+            }
+        )
+    ani = twin.get("animal_crossing") or {}
+    if ani.get("active"):
+        out.append({"feature": "F4 Animal crossing", "text": ani.get("reason", ""), "tag": ani.get("tag", "Assumed")})
+    bus = twin.get("bus_stop_audit") or {}
+    if bus.get("active"):
+        out.append({"feature": f"F5 Bus stop audit ({bus.get('severity')})", "text": bus.get("reason", ""), "tag": "Calculated"})
+    gravel = twin.get("gravel_skid") or {}
+    if gravel.get("status") in ("triggered", "needs_input"):
+        out.append({"feature": "F6 Two-wheeler gravel skid", "text": gravel.get("reason", ""), "tag": gravel.get("tag", "Assumed")})
+    return out
+
+
+def _collect_vehicle_side_items(twin: Dict[str, Any]) -> List[Dict[str, Any]]:
+    vs = (twin.get("fixes") or {}).get("vehicle_side_fixes") or []
+    return [
+        {
+            "fix_id": f["id"],
+            "item": f["name"],
+            "label": f.get("vehicle_side_label", "vehicle-side fix, not road asphalt"),
+            "village_count": f.get("village_count"),
+            "total_cost_inr": f.get("cost_inr"),
+            "cost_status": f.get("cost_status", "ok"),
+            "needs_input_field": f.get("needs_input_field"),
+            "expected_fs_avoided_yr": f.get("expected_fs_avoided_yr"),
+            "tag": f.get("tag", "Assumed"),
+        }
+        for f in vs
+    ]
+
+
+def _collect_lifecycle_summary(twin: Dict[str, Any], bundle_ids: List[str]) -> Dict[str, Any]:
+    fixes = (twin.get("fixes") or {}).get("recommended_fixes") or []
+    chosen = [f for f in fixes if f.get("id") in bundle_ids]
+    rows = [
+        {
+            "fix_id": f["id"],
+            "item": f["name"],
+            "service_life_years": f.get("service_life_years"),
+            "annualised_cost_inr": f.get("annualised_cost_inr"),
+            "avoided_fs_per_lakh_per_year": f.get("avoided_fs_per_lakh_per_year"),
+            "tag": "Assumed",
+        }
+        for f in chosen
+    ]
+    tot_ann = round(sum(float(r.get("annualised_cost_inr") or 0.0) for r in rows), 2)
+    return {"total_annualised_cost_inr": tot_ann, "items": rows, "tag": "Assumed"}
 
 
 def render_work_order_html(work_order: Dict[str, Any]) -> str:
@@ -79,6 +145,33 @@ def render_work_order_html(work_order: Dict[str, Any]) -> str:
         f"<td style='text-align:right'>-{it['expected_fs_avoided_yr']:.2f}/yr</td>"
         f"<td>{escape(it['tag'])}</td></tr>"
         for it in work_order["line_items"]
+    )
+    adv_items = work_order.get("advisories") or []
+    adv_html = (
+        "<h3>Rule-Based Engineering Advisories</h3><ul>"
+        + "".join(f"<li><strong>{escape(a['feature'])}:</strong> {escape(a['text'])} ({escape(a['tag'])})</li>" for a in adv_items)
+        + "</ul>"
+        if adv_items
+        else ""
+    )
+    vs_items = work_order.get("vehicle_side_items") or []
+    vs_html = (
+        "<h3>Vehicle-Side Conspicuity Items (not road asphalt)</h3><ul>"
+        + "".join(
+            f"<li><strong>{escape(v['item'])}</strong> [{escape(v['label'])}] — "
+            + (f"₹{int(v['total_cost_inr']):,}" if v.get("total_cost_inr") is not None else "Needs input: village count")
+            + f" ({escape(v['tag'])})</li>"
+            for v in vs_items
+        )
+        + "</ul>"
+        if vs_items
+        else ""
+    )
+    lc = work_order.get("lifecycle_summary") or {}
+    lc_html = (
+        f"<p class='foot'><strong>Life-Cycle Cost (Assumed):</strong> ₹{lc.get('total_annualised_cost_inr', 0):,.0f}/yr annualised across selected road fixes.</p>"
+        if lc.get("items")
+        else ""
     )
     return f"""<!doctype html>
 <html lang="en">
@@ -113,6 +206,7 @@ def render_work_order_html(work_order: Dict[str, Any]) -> str:
     <tbody>{rows_html}</tbody>
     <tfoot><tr><th colspan="2">Total Recommended Package</th><th style="text-align:right">₹{work_order['total_cost_inr']:,}</th><th style="text-align:right">-{work_order['expected_fs_avoided_yr']:.2f}/yr</th><th>Assumed</th></tr></tfoot>
   </table>
+  {adv_html}{vs_html}{lc_html}
   <p class="foot">Surface Engineering Note: {escape(work_order['surface_advice'])} (decision support only, not pavement design).</p>
 </body>
 </html>"""

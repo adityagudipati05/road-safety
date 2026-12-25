@@ -324,6 +324,24 @@ export function ControlBar({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            data-testid="sim-progressive-stagger-toggle"
+            aria-pressed={Boolean(sc.progressive_layout)}
+            onClick={() =>
+              onChangeScenario({
+                ...scenarioParams,
+                progressive_layout: !Boolean(sc.progressive_layout),
+              })
+            }
+            className={`mt-2 w-full rounded-lg border px-2.5 py-1.5 text-left font-medium ${
+              sc.progressive_layout
+                ? 'border-gold-line bg-gold-soft text-gold-ink'
+                : 'border-borderStrong bg-panelInset text-textSecondary'
+            }`}
+          >
+            Habit-proof progressive ladder stagger: {sc.progressive_layout ? 'ON' : 'OFF'}
+          </button>
         </div>
 
         {/* Conditions used & Assumptions */}

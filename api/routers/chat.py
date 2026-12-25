@@ -70,6 +70,7 @@ class SessionBudgetRequest(BaseModel):
     budget_inr: float = Field(..., gt=0)
     focus: str = Field("overall", pattern="^(overall|vru|night|monsoon)$")
     mode: str = Field("dry", pattern="^(dry|monsoon)$")
+    rank_by_lifecycle: bool = False
 
 
 class SimulationRunRequest(BaseModel):
@@ -81,6 +82,7 @@ class SimulationRunRequest(BaseModel):
     lighting_proposed: Optional[bool] = False
     proposed_fixes: List[str] = Field(default_factory=list)
     override_limit_kmh: Optional[float] = Field(None, ge=20, le=120)
+    progressive_layout: bool = False
     use_proposed: bool = False
     post_to_chat: bool = False
 
@@ -465,6 +467,7 @@ def get_case_simulation(
     lighting_proposed: bool = Query(False),
     proposed_fixes: Optional[str] = Query(None),
     override_limit_kmh: Optional[float] = Query(None, ge=20, le=120),
+    progressive_layout: bool = Query(False),
 ) -> Dict[str, Any]:
     ctx = _ensure_artifacts_ready()
     bundle = _get_scored_bundle(case_id)
@@ -502,6 +505,7 @@ def get_case_simulation(
         "lighting_proposed": lighting_proposed,
         "proposed_fixes": fix_list,
         "override_limit_kmh": override_limit_kmh,
+        "progressive_layout": progressive_layout,
     }
     spec = build_simulation_spec(bundle["case"], bundle["result"], overrides=overrides, whatif_res=wi_res, severity_res=sev_res)
     return {"status": info["status"], "missing_hard": info["missing_hard"], "missing_soft": info["missing_soft"], **spec}
@@ -543,7 +547,13 @@ def post_session_budget(session_id: str, req: SessionBudgetRequest) -> Dict[str,
     twins = [r["twin"] for r in sess.get("results", {}).values() if r.get("scored")]
     if not twins:
         return {"status": "locked", "missing_hard": ["scored_case"], "result": None}
-    b_res = optimize_budget(twins, budget_inr=req.budget_inr, focus=req.focus, mode=req.mode)
+    b_res = optimize_budget(
+        twins,
+        budget_inr=req.budget_inr,
+        focus=req.focus,
+        mode=req.mode,
+        rank_by_lifecycle=req.rank_by_lifecycle,
+    )
     return {"status": "ready", "missing_hard": [], "missing_soft": [], **b_res}
 
 

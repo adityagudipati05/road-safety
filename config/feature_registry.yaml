@@ -976,3 +976,135 @@ fields:
     extraction_hints: "5 lakh, ₹10 lakh, 250000"
     tabs: [budget]
     available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  # --- N. Context Overlays (Rule-only, never ML model features) ---
+  - name: off_grid_mode
+    section: M
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Should recommendations be restricted to off-grid (no mains power / no network) fixes only?"
+      hi: "क्या सुझाव केवल बिना बिजली और बिना नेटवर्क (ऑफ-ग्रिड) वाले उपायों तक सीमित रखें?"
+      te: "విద్యుత్ మరియు నెట్‌వర్క్ లేని (ఆఫ్-గ్రిడ్) పరిష్కారాలను మాత్రమే చూపించాలా?"
+    extraction_hints: "off-grid mode, no power, no network"
+    tabs: [fixes_cost]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: animal_crossing_corridor
+    section: E
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Are stray cattle, nilgai, dogs, or wildlife frequently crossing this road?"
+      hi: "क्या इस सड़क पर आवारा पशु, नीलगाय या जंगली जानवर अक्सर पार करते हैं?"
+      te: "ఈ రోడ్డుపై ఆవులు, అడవి జంతువులు లేదా కుక్కలు తరచుగా దాటుతాయా?"
+    extraction_hints: "stray cattle, cattle crossing, nilgai, wildlife, animals crossing"
+    tabs: [night_visibility, vru, fixes_cost]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: animal_type
+    section: E
+    tier: optional
+    role: context
+    type: enum
+    allowed: ["cattle", "nilgai", "dog", "other"]
+    unit: null
+    question_text:
+      en: "Which animal type is most common (cattle, nilgai, dog, or other)?"
+      hi: "किस प्रकार के जानवर अधिक दिखते हैं (मवेशी, नीलगाय, कुत्ते, या अन्य)?"
+      te: "ఏ జంతువులు ఎక్కువగా కనిపిస్తాయి (ఆవులు, నీల్‌గాయ్, కుక్కలు, లేదా ఇతర)?"
+    extraction_hints: "cattle, nilgai, stray dogs"
+    tabs: [night_visibility, vru]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: informal_bus_stop_in_lane
+    section: E
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Do buses stop informally inside the travel lane without a dedicated pull-off bay?"
+      hi: "क्या बसें बिना बस-बे के सीधे मुख्य लेन में ही रुकती हैं?"
+      te: "బస్సులు ప్రత్యేక బస్-బే లేకుండానే ప్రధాన లేన్‌లో ఆగుతున్నాయా?"
+    extraction_hints: "informal bus stop, buses stop in lane, bus bay missing"
+    tabs: [fixes_cost, vru]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: bus_stop_on_curve_or_crest
+    section: E
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Is any informal bus stop located on a curve or near a blind crest?"
+      hi: "क्या कोई बस स्टॉप मोड़ पर या अंधे टीले (ब्लाइंड क्रेस्ट) के पास है?"
+      te: "బస్సు ఆగే చోటు మలుపు వద్ద లేదా కనుచూపు మేరలో లేని ఎత్తు వద్ద ఉందా?"
+    extraction_hints: "bus stop on curve, bus stop on blind crest, bus stop on bend"
+    tabs: [fixes_cost, safe_speed]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: bus_stop_count
+    section: E
+    tier: optional
+    role: context
+    type: int
+    min: 1
+    max: 20
+    unit: "stops"
+    question_text:
+      en: "How many informal bus stops exist along this stretch?"
+      hi: "इस खंड पर ऐसे कितने बस स्टॉप हैं?"
+      te: "ఈ రోడ్డు భాగంలో ఎన్ని బస్ స్టాప్‌లు ఉన్నాయి?"
+    extraction_hints: "2 bus stops, 1 bus stand"
+    tabs: [fixes_cost]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: loose_gravel_or_mud_near_junction
+    section: F
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Is there loose gravel or tractor mud tracked onto junctions or bends?"
+      hi: "क्या मोड़ या चौराहे के पास सड़क पर ढीली गिट्टी या कीचड़ फैला रहता है?"
+      te: "మలుపులు లేదా జంక్షన్ల వద్ద కంకర రాళ్లు లేదా బురద ఉందా?"
+    extraction_hints: "loose gravel, mud near junction, loose aggregate"
+    tabs: [fixes_cost, safe_speed, surface_defects]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: agricultural_turnoffs
+    section: F
+    tier: optional
+    role: context
+    type: bool
+    unit: null
+    question_text:
+      en: "Are there unpaved agricultural field/farm turn-offs joining the carriageway?"
+      hi: "क्या सड़क से सीधे कच्चे खेत या कृषि मोड़ जुड़े हैं?"
+      te: "రోడ్డుకు పక్కన పొలాల్లోకి వెళ్లే మట్టి దారులు (అగ్రికల్చర్ టర్న్-ఆఫ్స్) ఉన్నాయా?"
+    extraction_hints: "agricultural turnoffs, farm tracks, tractor turn-off"
+    tabs: [fixes_cost, safe_speed]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}
+
+  - name: village_count
+    section: E
+    tier: optional
+    role: context
+    type: int
+    min: 1
+    max: 20
+    unit: "villages"
+    question_text:
+      en: "How many roadside villages/settlements lie along this stretch (for slow-vehicle kit costing)?"
+      hi: "इस मार्ग पर कितने गाँव पड़ते हैं (धीमे वाहनों के रिफ्लेक्टिव किट लागत के लिए)?"
+      te: "ఈ మార్గంలో ఎన్ని గ్రామాలు ఉన్నాయి (నెమ్మది వాహనాల రిఫ్లెక్టివ్ కిట్ ఖర్చు కోసం)?"
+    extraction_hints: "3 villages, 2 settlements"
+    tabs: [fixes_cost, budget]
+    available_in: {synthetic: false, stats19: false, irad_edar: false}

@@ -17,3 +17,8 @@
 - **Deceleration Ladder (`decel_ladder.py`):** $d_{\text{decel}} = \frac{v_1^2 - v_2^2}{2a} + v_1 t_r$ ($a = 1.2\text{ m/s}^2$ dry, $0.8\text{ m/s}^2$ wet; $t_r = 2.0\text{ s}$ day / $2.5\text{ s}$ night).
 - **Night Stud Planner (`stud_planner.py`):** Supports multi-segment corridors (`segments[]`), summing $18\text{ m}$ straight / $6\text{ m}$ curve stud counts across sub-segments cleanly alongside low-beam headlight stopping-distance comparisons.
 - **Budget Optimization (`budget_planner.py`):** 0/1 discretized knapsack DP over the user's scored session cases (each assigned its cause-matched fix bundle priced via `config/sor_costs.csv` if present, else `config/fixes.yaml` placeholders).
+
+## 4. Rule-based overlays, not ML
+
+- Additional rural road safety engineering layers — anti-complacency progressive strip staggering (`decel_ladder.py`), village weekday/time-of-day haat speed schedules (`vru_score.py` + `config/local_overrides.json`), off-grid maintenance/network filtering (`fix_recommender.py`), stray cattle/wildlife night speed advisories, informal curve/crest bus-stop pull-off audits, loose-gravel/agricultural turn-off two-wheeler skid advisories, slow-vehicle reflective conspicuity drives (`"vehicle-side fix, not road asphalt"`), and Assumed life-cycle cost annualisation — operate strictly as deterministic rules driven by user-stated `role: context` inputs and `config/*.yaml` constants.
+- Every unit cost, friction factor, service life, maintenance/loss rate, and effect size in these overlays is tagged `Assumed` (never inferred or fed into the trained XGBoost/PyTorch models, preserving `M-struct`/`M-counts`/`M-full` feature schemas).

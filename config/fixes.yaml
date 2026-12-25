@@ -20,6 +20,12 @@ fixes:
     applicable_if:
       always: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: none
+    needs_network: false
+    service_life_years: 7
+    annual_maintenance_pct: 0.02
+    loss_pct_per_year: 0.03
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder (matches synthetic generator assumption; replace with IRC:67 / CMF Clearinghouse)"
@@ -41,6 +47,12 @@ fixes:
       min_night_share: 0.15
       unlit_or_curve: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: none
+    needs_network: false
+    service_life_years: 3
+    annual_maintenance_pct: 0.03
+    loss_pct_per_year: 0.08
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder ₹250/unit"
@@ -61,6 +73,12 @@ fixes:
     applicable_if:
       unlit_or_curve_or_night: true
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 4
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.07
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder ₹500/stud"
@@ -79,6 +97,12 @@ fixes:
     applicable_if:
       is_curve: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: none
+    needs_network: false
+    service_life_years: 7
+    annual_maintenance_pct: 0.02
+    loss_pct_per_year: 0.03
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder (matches synthetic generator assumption)"
@@ -97,6 +121,12 @@ fixes:
     applicable_if:
       curve_or_junction_or_village: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 3
+    annual_maintenance_pct: 0.06
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -116,6 +146,12 @@ fixes:
       is_curve: true
       min_speed_drop_kmh: 15
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 4
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.04
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -134,6 +170,12 @@ fixes:
     applicable_if:
       village_crossing: true
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 5
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -152,6 +194,12 @@ fixes:
     applicable_if:
       min_junctions: 1
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 5
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -170,6 +218,13 @@ fixes:
     applicable_if:
       fog_dust_corridor: true
     priority_cost_tier: 2
+    off_grid_compatible: false
+    off_grid_reason: "Active fog LED beacons & battery controllers require periodic electrical servicing"
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 4
+    annual_maintenance_pct: 0.08
+    loss_pct_per_year: 0.06
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -189,6 +244,12 @@ fixes:
       blind_crest: true
       not_four_lane_divided: true
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 6
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.04
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -207,6 +268,12 @@ fixes:
     applicable_if:
       has_potholes: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 2
+    annual_maintenance_pct: 0.12
+    loss_pct_per_year: 0.05
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder — replace with PWD SOR patching per m2"
@@ -225,6 +292,12 @@ fixes:
     applicable_if:
       has_cracking: true
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 3
+    annual_maintenance_pct: 0.06
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -243,6 +316,12 @@ fixes:
     applicable_if:
       faded_markings: true
     priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 2
+    annual_maintenance_pct: 0.10
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -261,6 +340,12 @@ fixes:
     applicable_if:
       edge_defect: true
     priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 5
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.01
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -279,6 +364,12 @@ fixes:
     applicable_if:
       severe_surface_distress: true
     priority_cost_tier: 4
+    off_grid_compatible: true
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 8
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.01
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -297,6 +388,12 @@ fixes:
     applicable_if:
       curve_or_wet_prone: true
     priority_cost_tier: 3
+    off_grid_compatible: true
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 6
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.01
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -315,6 +412,12 @@ fixes:
     applicable_if:
       drainage_poor: true
     priority_cost_tier: 3
+    off_grid_compatible: true
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 8
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.01
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -334,6 +437,13 @@ fixes:
       unlit: true
       village_or_high_night: true
     priority_cost_tier: 3
+    off_grid_compatible: false
+    off_grid_reason: "Requires pole battery bank replacement & high-elevation electrical maintenance"
+    maintenance_burden: high
+    needs_network: false
+    service_life_years: 6
+    annual_maintenance_pct: 0.09
+    loss_pct_per_year: 0.05
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -352,6 +462,12 @@ fixes:
     applicable_if:
       unpaved_shoulder: true
     priority_cost_tier: 4
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 10
+    annual_maintenance_pct: 0.03
+    loss_pct_per_year: 0.01
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
@@ -370,8 +486,116 @@ fixes:
     applicable_if:
       sharp_curve_or_hilly: true
     priority_cost_tier: 4
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 12
+    annual_maintenance_pct: 0.02
+    loss_pct_per_year: 0.02
     tag: Assumed
     source_type: assumed
     citation: "Assumed placeholder"
+    url: ""
+    year: 2026
+
+  # --- F4: Stray Cattle & Wildlife Crossing Pack ---
+  - id: animal_crossing_pack
+    name: "Animal Crossing Pack (Solar Studs, Edge Delineators & Warning Signs)"
+    short_name: "Animal Crossing Pack"
+    unit: "per corridor"
+    unit_cost_inr: 85000
+    cost_basis: "fixed_per_stretch"
+    crash_reduction_pct: 0.16
+    targets: "night_crashes"
+    already_flag: null
+    applicable_if:
+      animal_crossing_corridor: true
+    priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 5
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.04
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder (cattle/wildlife rural signage + delineators)"
+    url: ""
+    year: 2026
+
+  # --- F5: Bus Stop & Safe Pull-Off Pack ---
+  - id: bus_stop_safety_pack
+    name: "Bus Stop Pull-Off Shift, Pedestrian Guardrail & Solar Beacon"
+    short_name: "Bus Stop Safety Pack"
+    unit: "per bus stop"
+    unit_cost_inr: 110000
+    cost_basis: "per_bus_stop"
+    crash_reduction_pct: 0.18
+    targets: "vru_crashes"
+    already_flag: null
+    applicable_if:
+      has_informal_bus_stop: true
+    priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 7
+    annual_maintenance_pct: 0.04
+    loss_pct_per_year: 0.03
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder (recessed lay-by marking + guardrail + beacon)"
+    url: ""
+    year: 2026
+
+  # --- F6: Two-Wheeler Skid & Loose Gravel Apron ---
+  - id: gravel_apron_and_sweeping
+    name: "Junction Paved Apron Strips & Gravel Sweeping Schedule"
+    short_name: "Gravel Apron & Sweep"
+    unit: "per junction / turn-off"
+    unit_cost_inr: 70000
+    cost_basis: "per_junction"
+    crash_reduction_pct: 0.14
+    targets: "vru_crashes"
+    already_flag: null
+    applicable_if:
+      gravel_two_wheeler_skid: true
+    priority_cost_tier: 2
+    off_grid_compatible: true
+    maintenance_burden: medium
+    needs_network: false
+    service_life_years: 4
+    annual_maintenance_pct: 0.08
+    loss_pct_per_year: 0.02
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder (farm turnoff apron paving + sweeping cycle)"
+    url: ""
+    year: 2026
+
+  # --- F7: Slow-Vehicle Conspicuity Kit (vehicle-side, not road asphalt) ---
+  - id: slow_vehicle_conspicuity_drive
+    name: "Slow-Vehicle Reflective Tape & Rear Conspicuity Kits"
+    short_name: "Slow-Vehicle Kits"
+    unit: "per village"
+    unit_cost_inr: 18000
+    cost_basis: "per_village"
+    crash_reduction_pct: 0.12
+    targets: "night_crashes"
+    already_flag: null
+    applicable_if:
+      slow_vehicle_night_conspicuity: true
+    is_vehicle_side: true
+    vehicle_side_label: "vehicle-side fix, not road asphalt"
+    priority_cost_tier: 1
+    off_grid_compatible: true
+    maintenance_burden: low
+    needs_network: false
+    service_life_years: 2
+    annual_maintenance_pct: 0.05
+    loss_pct_per_year: 0.10
+    tag: Assumed
+    source_type: assumed
+    citation: "Assumed placeholder (CMVR reflective tape strips distributed per village)"
     url: ""
     year: 2026

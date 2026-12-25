@@ -99,6 +99,18 @@ def compute_safe_speed_profile(
     base_f = float(cfg["friction"][mode_norm])
     veh_f = base_f * float(veh_cfg["friction_multiplier"])
 
+    gravel_cfg = cfg.get("two_wheeler_gravel") or {}
+    tw_thresh = float(gravel_cfg.get("two_wheeler_share_threshold", 0.25))
+    tw_share_val = float(stretch.get("two_wheeler_share") or 0.0) if not is_missing(stretch.get("two_wheeler_share")) else None
+    gravel_trigger = as_bool(stretch.get("loose_gravel_or_mud_near_junction"), False) or as_bool(
+        stretch.get("agricultural_turnoffs"), False
+    )
+    gravel_tw_active = bool(
+        vehicle == "two_wheeler" and gravel_trigger and tw_share_val is not None and tw_share_val > tw_thresh
+    )
+    if gravel_tw_active:
+        veh_f = veh_f * float(gravel_cfg.get("friction_factor", 0.70))
+
     adj = cfg["adjustments_kmh"]
     night_penalty = int(adj["night_visibility_penalty"]) if night else 0
     min_speed = int(adj["min_safe_speed_kmh"])
@@ -127,6 +139,10 @@ def compute_safe_speed_profile(
     violation = bool(is_curve and posted > curve_safe_kmh)
     exceedance_kmh = max(0.0, round(posted - curve_safe_kmh, 1)) if is_curve else 0.0
 
+    animal_active = bool(night and as_bool(stretch.get("animal_crossing_corridor"), False))
+    animal_cap = int(adj.get("animal_crossing_night_cap_kmh", 50))
+    animal_night_advisory_kmh = min(active_safe_kmh, animal_cap) if animal_active else None
+
     # Compare dry car formula to dataset safe_speed_dry_kmh if present
     ds_safe = stretch.get("safe_speed_dry_kmh")
     ds_safe_val = float(ds_safe) if (ds_safe is not None and not (isinstance(ds_safe, float) and math.isnan(ds_safe))) else None
@@ -148,6 +164,9 @@ def compute_safe_speed_profile(
         "recommended_safe_speed_kmh": active_safe_kmh,
         "safe_speed_violation": violation,
         "exceedance_kmh": exceedance_kmh,
+        "gravel_two_wheeler_active": gravel_tw_active,
+        "animal_crossing_active": animal_active,
+        "animal_night_advisory_kmh": animal_night_advisory_kmh,
         "rollover_risk_note": veh_cfg["rollover_risk_note"],
         "tags": {
             "posted_speed_limit_kmh": "Measured",

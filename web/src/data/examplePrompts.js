@@ -39,4 +39,16 @@ export const EXAMPLE_PROMPTS = [
     label: '10. Night, rain, truck evaluation',
     text: 'NH two-lane 7 m near Nagpur, Maharashtra. 1.5 km, rolling terrain. Curve radius 140 m, 4% superelevation. Village crossing with a school. Speed limit 80 km/h, v85 speed 95 km/h. Camera enforcement. No street lights. Annual rainfall 1100 mm. 1 crash last year. Evaluate at night in rain for a truck.',
   },
+  {
+    label: '11. Off-grid corridor: stray cattle & curve bus stops',
+    text: 'SH off-grid corridor near Suryapet, Telangana. 2.5 km, plain terrain, two-lane 7 m. Curve radius 160 m, 4% superelevation. Stray cattle crossing corridor. 2 informal bus stops right on the curve. No street lights. Speed limit 70 km/h. 2 crashes last year.',
+  },
+  {
+    label: '12. Two-wheeler loose gravel & agricultural turn-offs',
+    text: 'DR corridor near Khammam, Telangana. 2 km, intermediate lane 5.5 m, plain terrain. Curve radius 120 m, 3% superelevation. Village crossing. 45% two wheelers. Loose gravel near junctions and agricultural turn-offs. No street lights. Speed limit 60 km/h. 1 crash last year.',
+  },
+  {
+    label: '13. Slow-vehicle tractors corridor across 3 villages',
+    text: 'DR rural road near Kurnool, Andhra Pradesh. 3.5 km, single lane 3.75 m, rolling terrain. Curve radius 110 m. 3 villages along stretch. 18% tractors. No street lights. Speed limit 50 km/h. 4 crashes last year, 2 at night.',
+  },
 ];

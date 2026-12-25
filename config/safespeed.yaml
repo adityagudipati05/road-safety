@@ -23,6 +23,7 @@ adjustments_kmh:
   night_visibility_penalty: 5
   rain_straight_penalty: 15
   village_crossing_cap: 40
+  animal_crossing_night_cap_kmh: 50
   steep_gradient_threshold_pct: 5.0
   steep_gradient_penalty: 10
   min_safe_speed_kmh: 20
@@ -53,6 +54,12 @@ vehicles:
     speed_cap_kmh: 85
     rollover_risk_note: "Sensitive to wet asphalt, gravel, and mid-curve braking"
 
+two_wheeler_gravel:
+  two_wheeler_share_threshold: 0.25
+  friction_factor: 0.70
+  tag: Assumed
+  citation: "Assumed placeholder (loose aggregate lowers motorcycle wet/dry cornering friction)"
+
 stud_planner:
   straight_spacing_m: 18
   curve_spacing_m: 6
@@ -71,3 +78,14 @@ decel_ladder:
   sign_plate_cost_inr: 4500
   rumble_strip_set_cost_inr: 18000
   transition_stud_spacing_m: 6
+  progressive_stagger:
+    ratio: 0.72
+    min_spacing_m: 12.0
+    max_spacing_m: 60.0
+    bands: 4
+    perception_min_time_s: 0.75
+    chevron_extra_near_ratio: 0.70
+    material_cost_delta_pct: 12.0
+    reason: "Wide rumble & chevron spacing far from the hazard tightens geometrically toward entry so drivers perceive higher speed and resist complacency."
+    tag: Assumed
+    citation: "Assumed placeholder (optical/rumble perceptual speed-illusion layout; replace with IRC/TRL field trial)"

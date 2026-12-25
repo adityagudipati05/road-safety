@@ -34,6 +34,9 @@ The user describes a road corridor in the Assess chat. The platform then produce
 
 **Novelty:** cost-aware planning (risk reduced per rupee), cause-matched low-cost fixes, and a strict split between what machine learning predicts, what rules calculate, and what the LLM may touch.
 
+### Rule-based overlays, not ML
+- Rural safety engineering overlays — habit-proof progressive staggering, weekday/haat village crossing schedules, off-grid no-power/no-network filtering, stray cattle/wildlife night caps, curve/crest bus-stop audits, loose-gravel two-wheeler skid warnings, slow-vehicle conspicuity drives (`"vehicle-side fix, not road asphalt"`), and life-cycle cost annualisation — use deterministic rules from `config/*.yaml` and user-stated context inputs only, with all effect sizes and costs tagged **Assumed**. They are never imputed or passed into the ML models.
+
 ## 3. How it works
 
 ```mermaid

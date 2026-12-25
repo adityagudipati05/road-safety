@@ -98,6 +98,9 @@ export function runJsReferenceSimulation(spec, { useProposed = false, proposedFi
   if ((spec.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
     fEff = Math.max(0.06, fEff - Number(phys.wet_defect_friction_penalty ?? 0.02));
   }
+  if (scenario.vehicle === 'two_wheeler' && phys.two_wheeler_gravel_active) {
+    fEff = Math.max(0.06, fEff * Number(phys.two_wheeler_gravel_friction_factor ?? 0.70));
+  }
   const comfortA = Number(wet ? phys.decel_mps2.wet : phys.decel_mps2.dry);
   const hr = Number(scenario.hour ?? 12);
   const night = hr >= 18 || hr < 6;
@@ -395,6 +398,9 @@ export function useSimulation(spec, { proposedFixes = [], overrideLimitKmh = nul
       if (flags.hfst) fEff += wet ? Number(phys.hfst_wet_friction_bonus ?? 0.04) : 0.01;
       if ((sp.defects?.potholes_per_km || 0) >= 4 && wet && !flags.patched) {
         fEff = Math.max(0.06, fEff - Number(phys.wet_defect_friction_penalty ?? 0.02));
+      }
+      if (scenario.vehicle === 'two_wheeler' && phys.two_wheeler_gravel_active) {
+        fEff = Math.max(0.06, fEff * Number(phys.two_wheeler_gravel_friction_factor ?? 0.70));
       }
       const comfortA = Number(wet ? phys.decel_mps2.wet : phys.decel_mps2.dry);
       const hr = Number(scenario.hour ?? 12);

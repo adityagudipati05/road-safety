@@ -13,6 +13,7 @@ def optimize_budget(
     focus: str = "overall",
     mode: str = "dry",
     max_candidates: int = 300,
+    rank_by_lifecycle: bool = False,
 ) -> Dict[str, Any]:
     """Select one treatment bundle per stretch within budget_inr maximizing crashes avoided."""
     budget = max(0, int(round(float(budget_inr))))
@@ -45,7 +46,16 @@ def optimize_budget(
         elif focus == "monsoon":
             focus_mult = 0.8 + 0.5 * (t["monsoon"]["monsoon_risk_score"] / 100.0)
 
-        eff = (avoided * focus_mult) / (cost / 100000.0)
+        selected_details = [
+            f for f in t["fixes"]["recommended_fixes"] if f["id"] in bundle["fix_ids"]
+        ]
+        annualised_cost = round(sum(float(f.get("annualised_cost_inr") or 0.0) for f in selected_details), 2)
+        avoided_per_lakh_yr = round(avoided / (annualised_cost / 100000.0), 3) if annualised_cost > 0 else 0.0
+
+        if rank_by_lifecycle:
+            eff = (avoided * focus_mult) / max(annualised_cost / 100000.0, 1e-6)
+        else:
+            eff = (avoided * focus_mult) / (cost / 100000.0)
         candidates.append(
             {
                 "stretch_id": t["stretch_id"],
@@ -58,14 +68,14 @@ def optimize_budget(
                 "confidence": t["risk"]["confidence"]["label"],
                 "fix_ids": bundle["fix_ids"],
                 "fix_names": bundle["fix_names"],
-                "fixes_detail": [
-                    f for f in t["fixes"]["recommended_fixes"] if f["id"] in bundle["fix_ids"]
-                ],
+                "fixes_detail": selected_details,
                 "cost_inr": cost,
                 "cost_lakh": round(cost / 100000.0, 2),
                 "expected_fs_avoided_yr": round(avoided, 3),
                 "objective_val": round(avoided * focus_mult, 4),
                 "efficiency": round(eff, 4),
+                "annualised_cost_inr": annualised_cost,
+                "avoided_fs_per_lakh_per_year": avoided_per_lakh_yr,
             }
         )
 
@@ -203,6 +213,29 @@ def optimize_budget(
         + f"; estimated -{total_avoided:.2f} fatal/serious crashes/yr (Assumed effects)."
     )
 
+    vehicle_side_items: List[Dict[str, Any]] = []
+    for t in filtered:
+        for vf in t["fixes"].get("vehicle_side_fixes") or []:
+            vehicle_side_items.append(
+                {
+                    "stretch_id": t["stretch_id"],
+                    "display_name": t["display_name"],
+                    "fix_id": vf["id"],
+                    "name": vf["name"],
+                    "label": vf.get("vehicle_side_label", "vehicle-side fix, not road asphalt"),
+                    "cost_inr": vf.get("cost_inr"),
+                    "cost_status": vf.get("cost_status", "ok"),
+                    "needs_input_field": vf.get("needs_input_field"),
+                    "village_count": vf.get("village_count"),
+                    "expected_fs_avoided_yr": vf.get("expected_fs_avoided_yr"),
+                    "annualised_cost_inr": vf.get("annualised_cost_inr"),
+                    "tag": vf.get("tag", "Assumed"),
+                    "reason": vf.get("reason", ""),
+                }
+            )
+
+    lifecycle_total_ann = round(sum(float(s.get("annualised_cost_inr") or 0.0) for s in selected), 2)
+
     return {
         "budget_inr": budget,
         "budget_lakh": budget_lakh,
@@ -213,6 +246,9 @@ def optimize_budget(
         "estimated_crashes_avoided_yr": total_avoided,
         "selected_stretches": selected,
         "budget_split": budget_split,
+        "vehicle_side_items": vehicle_side_items,
+        "lifecycle_total_annualised_cost_inr": lifecycle_total_ann,
+        "rank_by_lifecycle": rank_by_lifecycle,
         "scatter": {
             "points": scatter_points,
             "median_cost_lakh": round(med_cost, 2),

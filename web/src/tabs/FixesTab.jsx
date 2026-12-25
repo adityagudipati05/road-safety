@@ -9,11 +9,13 @@ import { TagChip } from '../components/TagChip.jsx';
 import { formatINR } from '../utils/format.js';
 
 export function FixesTab({ embedded = false }) {
-  const { activeCaseId, activeCase, readiness } = useCaseContext();
+  const { activeCaseId, activeCase, readiness, patchCaseField } = useCaseContext();
   const [twin, setTwin] = useState(null);
   const [error, setError] = useState('');
   const [selectedIds, setSelectedIds] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [rankByLifecycle, setRankByLifecycle] = useState(false);
+  const [togglingOffGrid, setTogglingOffGrid] = useState(false);
 
   const gateStatus = readiness?.twin?.status || 'locked';
   const missingFields = readiness?.twin?.missing_hard || readiness?.fixes_cost?.missing_hard || [];
@@ -40,13 +42,34 @@ export function FixesTab({ embedded = false }) {
   }, [activeCaseId, activeCase, gateStatus]);
 
   const rankedFixes = useMemo(() => {
+    if (rankByLifecycle && Array.isArray(twin?.fixes?.recommended_fixes_by_lifecycle)) {
+      return twin.fixes.recommended_fixes_by_lifecycle;
+    }
     const raw = twin?.fixes?.recommended_fixes || [];
     return [...raw].sort((a, b) => {
       const diffEff = Number(b.efficiency_avoided_per_lakh || 0) - Number(a.efficiency_avoided_per_lakh || 0);
       if (Math.abs(diffEff) > 1e-6) return diffEff;
       return Number(a.cost_inr || 0) - Number(b.cost_inr || 0);
     });
-  }, [twin]);
+  }, [twin, rankByLifecycle]);
+
+  const offGridEnabled = Boolean(twin?.off_grid?.enabled || activeCase?.fields?.off_grid_mode?.value);
+  const excludedOffGrid = twin?.off_grid?.excluded || twin?.fixes?.excluded_off_grid || [];
+  const busAudit = twin?.bus_stop_audit;
+  const gravelAlert = twin?.gravel_skid;
+  const vehicleSideFixes = twin?.fixes?.vehicle_side_fixes || [];
+
+  const handleToggleOffGrid = async () => {
+    if (!activeCaseId || togglingOffGrid) return;
+    setTogglingOffGrid(true);
+    try {
+      await patchCaseField({ off_grid_mode: !offGridEnabled });
+    } catch (e) {
+      setError(e.message || 'Could not toggle off-grid mode');
+    } finally {
+      setTogglingOffGrid(false);
+    }
+  };
 
   const activeFixIds = useMemo(() => {
     if (selectedIds !== null) return selectedIds;
@@ -85,15 +108,40 @@ export function FixesTab({ embedded = false }) {
         title="Fix"
         subtitle={`${twin.display_name} · Toggle low-cost fixes to preview the Before / After road change`}
         right={
-          <a
-            href={`/api/case/${encodeURIComponent(activeCaseId)}/work_order?format=html`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-borderStrong bg-panelInset px-3 py-1.5 text-caption font-semibold text-textPrimary hover:border-gold-line"
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Printable Summary</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="offgrid-mode-toggle"
+              disabled={togglingOffGrid}
+              onClick={handleToggleOffGrid}
+              aria-pressed={offGridEnabled}
+              className={`rounded-lg border px-2.5 py-1.5 text-caption font-semibold ${
+                offGridEnabled ? 'border-gold bg-gold-soft text-gold-ink' : 'border-borderStrong bg-panelInset text-textSecondary'
+              }`}
+            >
+              Off-grid mode: {offGridEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              data-testid="lifecycle-rank-toggle"
+              onClick={() => setRankByLifecycle((v) => !v)}
+              aria-pressed={rankByLifecycle}
+              className={`rounded-lg border px-2.5 py-1.5 text-caption font-semibold ${
+                rankByLifecycle ? 'border-gold bg-gold-soft text-gold-ink' : 'border-borderStrong bg-panelInset text-textSecondary'
+              }`}
+            >
+              Rank by life-cycle value
+            </button>
+            <a
+              href={`/api/case/${encodeURIComponent(activeCaseId)}/work_order?format=html`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borderStrong bg-panelInset px-3 py-1.5 text-caption font-semibold text-textPrimary hover:border-gold-line"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Printable Summary</span>
+            </a>
+          </div>
         }
       />
 
@@ -138,10 +186,22 @@ export function FixesTab({ embedded = false }) {
                       <div className="min-w-0">
                         <div className="text-caption text-textSecondary">{f.targeted_cause}</div>
                         <div className="text-body font-semibold text-textPrimary">{f.name}</div>
+                        <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                          <span className="rounded border border-borderStrong bg-panel px-1.5 py-0.5 text-textSecondary">
+                            {f.off_grid_compatible ? 'Off-grid OK' : 'Needs power/servicing'} &middot; maint: {f.maintenance_burden || 'low'}
+                          </span>
+                          {f.annualised_cost_inr != null && (
+                            <span className="rounded border border-borderTone bg-panel px-1.5 py-0.5 text-textMuted">
+                              Life-cycle: {formatINR(f.annualised_cost_inr)}/yr ({Number(f.avoided_fs_per_lakh_per_year || 0).toFixed(2)} FS/₹L/yr)
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="num-tabular text-caption font-bold text-gold-ink">{formatINR(f.cost_inr)}</div>
+                      <div className="num-tabular text-caption font-bold text-gold-ink">
+                        {f.cost_inr != null ? formatINR(f.cost_inr) : 'Needs input'}
+                      </div>
                       <div className="num-tabular text-caption font-semibold text-tealSafe-ink">
                         -{Number(f.expected_fs_avoided_yr || 0).toFixed(2)} FS/yr
                       </div>
@@ -158,6 +218,73 @@ export function FixesTab({ embedded = false }) {
                 >
                   {showAll ? 'Show top 5' : `Show all (${rankedFixes.length})`}
                 </button>
+              )}
+
+              {offGridEnabled && excludedOffGrid.length > 0 && (
+                <div data-testid="excluded-offgrid-card" className="rounded-xl border border-borderTone bg-panelInset p-3 text-caption">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-textPrimary">Excluded in off-grid mode ({excludedOffGrid.length})</span>
+                    <TagChip tag="Assumed" />
+                  </div>
+                  <ul className="mt-1.5 space-y-1 text-textSecondary">
+                    {excludedOffGrid.map((ex) => (
+                      <li key={ex.id}>
+                        <strong className="text-textPrimary">{ex.name}:</strong> {ex.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {busAudit?.active && (
+                <div
+                  data-testid="bus-stop-audit-card"
+                  className={`rounded-xl border p-3 text-caption ${
+                    busAudit.severity === 'High' ? 'border-redDanger-line bg-redDanger-soft' : 'border-gold-line bg-gold-soft'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`font-semibold ${busAudit.severity === 'High' ? 'text-redDanger-ink' : 'text-gold-ink'}`}>
+                      Bus Stop &amp; Safe Pull-Off Audit &middot; Severity: {busAudit.severity}
+                    </span>
+                    <TagChip tag={busAudit.tag || 'Calculated'} />
+                  </div>
+                  <div className="mt-1 text-textPrimary">{busAudit.reason}</div>
+                  {busAudit.needs_count_input && (
+                    <div className="mt-1 font-medium text-textSecondary">Needs input: number of informal bus stops to estimate pack cost.</div>
+                  )}
+                </div>
+              )}
+
+              {gravelAlert && (gravelAlert.status === 'triggered' || gravelAlert.status === 'needs_input') && (
+                <div data-testid="gravel-skid-card" className="rounded-xl border border-gold-line bg-gold-soft p-3 text-caption">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-gold-ink">Two-Wheeler Skid &amp; Loose Gravel Alert</span>
+                    <TagChip tag={gravelAlert.tag || 'Assumed'} />
+                  </div>
+                  <div className="mt-1 text-textPrimary">{gravelAlert.reason}</div>
+                  {gravelAlert.status === 'triggered' && gravelAlert.two_wheeler_gravel_safe_speed_kmh != null && (
+                    <div className="mt-1 text-textSecondary">
+                      Two-wheeler safe corner speed drops from {gravelAlert.two_wheeler_normal_safe_speed_kmh} km/h to{' '}
+                      <strong className="text-redDanger-ink">{gravelAlert.two_wheeler_gravel_safe_speed_kmh} km/h</strong>.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {vehicleSideFixes.length > 0 && (
+                <div data-testid="vehicle-side-fixes-card" className="rounded-xl border border-borderTone bg-panelInset p-3 text-caption">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-textPrimary">Vehicle-Side Conspicuity Option</span>
+                    <TagChip tag="Suggested" />
+                  </div>
+                  {vehicleSideFixes.map((vf) => (
+                    <div key={vf.id} className="mt-1 text-textSecondary">
+                      <span className="font-semibold text-gold-ink">{vf.name}</span> ({vf.vehicle_side_label}) —{' '}
+                      {vf.cost_inr != null ? `${formatINR(vf.cost_inr)} (${vf.village_count} village(s))` : 'Needs input: village count'}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}
@@ -204,9 +331,11 @@ export function FixesTab({ embedded = false }) {
                 <thead className="border-b border-borderTone text-textSecondary">
                   <tr>
                     <th className="py-2 pr-3">Fix</th>
-                    <th className="py-2 pr-3 text-right">Cost (₹)</th>
+                    <th className="py-2 pr-3 text-right">Initial Cost (₹)</th>
+                    <th className="py-2 pr-3 text-right">Annualised / yr</th>
                     <th className="py-2 pr-3 text-right">FS Avoided / yr</th>
-                    <th className="py-2 pr-3 text-right">FS Avoided / ₹ lakh</th>
+                    <th className="py-2 pr-3 text-right">FS / ₹L (Yr 1)</th>
+                    <th className="py-2 pr-3 text-right">FS / ₹L / yr</th>
                     <th className="py-2">Cost Source</th>
                   </tr>
                 </thead>
@@ -220,13 +349,19 @@ export function FixesTab({ embedded = false }) {
                           <div className="text-textMuted">Target: {f.targeted_cause}</div>
                         </td>
                         <td className="num-tabular py-2 pr-3 text-right font-semibold text-gold-ink">
-                          {formatINR(f.cost_inr)}
+                          {f.cost_inr != null ? formatINR(f.cost_inr) : 'Needs input'}
+                        </td>
+                        <td className="num-tabular py-2 pr-3 text-right text-textSecondary">
+                          {f.annualised_cost_inr != null ? `${formatINR(f.annualised_cost_inr)}/yr` : '--'}
                         </td>
                         <td className="num-tabular py-2 pr-3 text-right font-semibold text-textPrimary">
                           {Number(f.expected_fs_avoided_yr || 0).toFixed(3)} FS/yr
                         </td>
                         <td className="num-tabular py-2 pr-3 text-right font-semibold text-tealSafe-ink">
-                          {Number(f.efficiency_avoided_per_lakh || 0).toFixed(3)} FS/₹L
+                          {Number(f.efficiency_avoided_per_lakh || 0).toFixed(3)}
+                        </td>
+                        <td className="num-tabular py-2 pr-3 text-right text-tealSafe-ink">
+                          {f.avoided_fs_per_lakh_per_year != null ? Number(f.avoided_fs_per_lakh_per_year).toFixed(3) : '--'}
                         </td>
                         <td className="py-2">
                           <span className="rounded-full border border-gold-line bg-gold-soft px-2 py-0.5 text-caption text-gold-ink">

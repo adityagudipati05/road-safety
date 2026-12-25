@@ -121,6 +121,50 @@ function drawWorldStrip(
     }
   }
 
+  // Context Overlays (F6 gravel patch, F5 bus stop, F4 animals at night — Illustrative placement)
+  const overlays = spec.context_overlays || {};
+  if (layers.defects && overlays.gravel_zones?.active) {
+    for (const gz of overlays.gravel_zones.items || []) {
+      if (gz.at_m + gz.len_m < winStart || gz.at_m > winEnd) continue;
+      const gx = toX(gz.at_m);
+      const gw = Math.max(18, toX(gz.at_m + gz.len_m) - gx);
+      ctx.fillStyle = pal.shoulder;
+      ctx.globalAlpha = 0.65;
+      ctx.fillRect(gx, midY + roadPxH * 0.08, gw, roadPxH * 0.36);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.amber;
+      for (let d = 0; d < 8; d += 1) {
+        ctx.fillRect(gx + 3 + ((d * 17) % Math.max(8, gw - 6)), midY + roadPxH * 0.14 + (d % 3) * 8, 3, 3);
+      }
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText('GRAVEL', gx + 4, midY + roadPxH * 0.42);
+    }
+  }
+  if (layers.furniture && overlays.bus_stops?.active) {
+    for (const bs of overlays.bus_stops.items || []) {
+      if (bs.at_m < winStart || bs.at_m > winEnd) continue;
+      const bx = toX(bs.at_m);
+      const high = bs.severity === 'High';
+      ctx.fillStyle = high ? pal.red : pal.gold;
+      ctx.fillRect(bx - 14, midY + roadPxH / 2 + 4, 28, 16);
+      ctx.fillStyle = pal.bg;
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText('BUS', bx - 10, midY + roadPxH / 2 + 15);
+    }
+  }
+  if (layers.users && isNight && overlays.animal_crossing?.active) {
+    for (const an of overlays.animal_crossing.items || []) {
+      if (an.at_m < winStart || an.at_m > winEnd) continue;
+      const ax = toX(an.at_m);
+      const ay = an.side === 'left' ? midY - roadPxH / 2 - 12 : midY + roadPxH / 2 + 14;
+      ctx.fillStyle = pal.amber;
+      ctx.fillRect(ax - 9, ay - 5, 18, 10);
+      ctx.fillRect(ax + 6, ay - 8, 5, 6);
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(String(an.animal_type || 'cattle').toUpperCase(), ax - 14, ay - 11);
+    }
+  }
+
   // Layer 4: Center & edge markings + zebra crossing
   if (layers.geometry) {
     const faded = spec.defects?.markings === 'faded' && !fixFlags.markings;
@@ -190,8 +234,16 @@ function drawWorldStrip(
         const atM = targetSec.start_m - st.at_m_before;
         if (atM < winStart || atM > winEnd) continue;
         const px = toX(atM);
-        ctx.fillStyle = st.at_m_before === 0 ? pal.red : st.at_m_before <= 120 ? pal.orange : pal.blue;
+        ctx.fillStyle = st.progressive ? pal.gold : st.at_m_before === 0 ? pal.red : st.at_m_before <= 120 ? pal.orange : pal.blue;
         ctx.fillRect(px - 2, midY - roadPxH / 2 - 22, 4, 18);
+        if (st.progressive) {
+          ctx.strokeStyle = pal.gold;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(px, midY - roadPxH / 2 + 4);
+          ctx.lineTo(px, midY + roadPxH / 2 - 4);
+          ctx.stroke();
+        }
         ctx.fillStyle = pal.text;
         ctx.font = 'bold 10px sans-serif';
         ctx.fillText(`${st.kmh}`, px - 6, midY - roadPxH / 2 - 26);
@@ -529,6 +581,41 @@ export function Scene({ spec, sim, viewMode = 'current', cameraLock = 'synced', 
             {cam}
           </button>
         ))}
+      </div>
+      {/* Active context overlay indicators (Illustrative placement from Stated inputs) */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap gap-1.5 text-[11px]">
+        <span
+          data-testid="sim-F31-animal"
+          className={`rounded border border-gold-line bg-panel/90 px-2 py-0.5 text-gold-ink ${
+            spec?.context_overlays?.animal_crossing?.active ? '' : 'hidden'
+          }`}
+        >
+          Animal crossing ({spec?.context_overlays?.animal_crossing?.animal_type || 'cattle'}) &middot; Illustrative
+        </span>
+        <span
+          data-testid="sim-F32-busstop"
+          className={`rounded border border-redDanger-line bg-panel/90 px-2 py-0.5 text-redDanger-ink ${
+            spec?.context_overlays?.bus_stops?.active ? '' : 'hidden'
+          }`}
+        >
+          Informal bus stop ({spec?.context_overlays?.bus_stops?.severity || 'Medium'}) &middot; Illustrative
+        </span>
+        <span
+          data-testid="sim-F33-gravel"
+          className={`rounded border border-gold-line bg-panel/90 px-2 py-0.5 text-gold-ink ${
+            spec?.context_overlays?.gravel_zones?.active ? '' : 'hidden'
+          }`}
+        >
+          Loose gravel patch &middot; Illustrative
+        </span>
+        <span
+          data-testid="sim-F34-stagger"
+          className={`rounded border border-tealSafe-line bg-panel/90 px-2 py-0.5 text-tealSafe-ink ${
+            spec?.context_overlays?.progressive_stagger?.enabled ? '' : 'hidden'
+          }`}
+        >
+          Habit-proof staggered strips &middot; Assumed
+        </span>
       </div>
       {children}
     </div>

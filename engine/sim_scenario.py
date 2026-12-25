@@ -15,7 +15,7 @@ from engine.safe_speed import compute_safe_speed_matrix, load_safespeed_config, 
 from engine.sim_reference_run import run_reference_simulation
 from engine.stud_planner import compute_stud_plan
 from engine.utils import as_bool, as_float, is_missing
-from engine.vru_score import load_local_village_windows
+from engine.vru_score import evaluate_village_window_advisory, load_local_village_windows
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -127,6 +127,7 @@ def _resolve_scenario(case: Dict[str, Any], twin: Dict[str, Any], overrides: Dic
         "proposed_fixes": list(overrides.get("proposed_fixes") or []),
         "view": str(overrides.get("view") or "current"),
         "override_limit_kmh": overrides.get("override_limit_kmh"),
+        "progressive_layout": bool(overrides.get("progressive_layout", False)),
         "source": {
             "vehicle": veh_src,
             "hour": hour_src,
@@ -161,6 +162,7 @@ def _build_sections(
     geom = twin.get("geometry", {})
     tr = twin.get("treatments", {})
     conds = twin.get("conditions", {})
+    fields = case.get("fields") or {}
 
     radius_m = geom.get("effective_radius_m")
     is_curve = bool(geom.get("is_curve"))
@@ -177,7 +179,10 @@ def _build_sections(
     jct_count = int(road.get("junction_count") or 0)
 
     hour = int(scenario["hour"])
-    active_win = next((w for w in village_windows if int(w["start_hour"]) <= hour <= int(w["end_hour"])), None)
+    day_val = scenario.get("weekday")
+    win_eval = evaluate_village_window_advisory(day_val, hour, village_windows=village_windows)
+    active_win = win_eval["active_windows"][0] if win_eval["active_windows"] else None
+    active_win_speed = win_eval["advisory_speed_kmh"]
     hfst_prop = "high_friction_surfacing" in scenario.get("proposed_fixes", [])
 
     def _safe_block(sec_type: str, r_val: float | None, v_flag: bool) -> tuple[Dict[str, Any], Dict[str, Any], bool]:
@@ -188,20 +193,23 @@ def _build_sections(
             "superelevation_pct": e_pct,
             "max_gradient_pct": grad_pct,
             "village_crossing": 1 if v_flag else 0,
+            "two_wheeler_share": conds.get("two_wheeler_share"),
+            "loose_gravel_or_mud_near_junction": fields.get("loose_gravel_or_mud_near_junction", {}).get("value"),
+            "agricultural_turnoffs": fields.get("agricultural_turnoffs", {}).get("value"),
         }
         cur_m = compute_safe_speed_matrix(
             req_dict,
             hfst_applied=(road.get("surface_type") == "bitumen_hfst"),
             fog_dust=fog_dust,
             village_peak_active=(v_flag and active_win is not None),
-            village_suggested_cap_kmh=active_win.get("suggested_speed_kmh") if active_win else None,
+            village_suggested_cap_kmh=active_win_speed if active_win else None,
         )
         prop_m = compute_safe_speed_matrix(
             {**req_dict, "posted_speed_limit_kmh": scenario.get("override_limit_kmh") or posted_kmh},
             hfst_applied=(road.get("surface_type") == "bitumen_hfst" or hfst_prop),
             fog_dust=fog_dust,
             village_peak_active=(v_flag and active_win is not None),
-            village_suggested_cap_kmh=active_win.get("suggested_speed_kmh") if active_win else None,
+            village_suggested_cap_kmh=active_win_speed if active_win else None,
         )
         exceed = False
         if sec_type == "curve" and cur_m and posted_kmh is not None:
@@ -348,15 +356,34 @@ def build_simulation_spec(
             v1 = float(fields.get("v85_speed_kmh", {}).get("value") or posted_kmh) if scenario["driver"] == "v85" else posted_kmh
             lad_dry = build_speed_step_ladder(v1, t_dry, mode="dry", unlit_night=(is_night and unlit), vehicle=("car" if veh == "tractor" else veh), cfg=ss_cfg)
             lad_wet = build_speed_step_ladder(v1, t_wet, mode="monsoon", unlit_night=(is_night and unlit), vehicle=("car" if veh == "tractor" else veh), cfg=ss_cfg)
-            steps = [
-                {
-                    "at_m_before": st["distance_before_curve_m"],
-                    "kmh": st["target_speed_kmh"],
-                    "cue": st["prescribed_cue"],
-                    "rationale": st["rationale"],
-                }
-                for st in (lad_wet.get("ladder") if scenario["season"] == "monsoon" else lad_dry.get("ladder")) or []
-            ]
+            lad_src = lad_wet if scenario["season"] == "monsoon" else lad_dry
+            prog = lad_src.get("progressive_layout") or {}
+            use_prog = bool(scenario.get("progressive_layout") and prog.get("enabled") and prog.get("positions_m_from_hazard"))
+            if use_prog:
+                prog_pos = list(prog["positions_m_from_hazard"])
+                v_start = int(round(v1))
+                v_end = int(round(t_wet if scenario["season"] == "monsoon" else t_dry))
+                n_pos = max(len(prog_pos), 1)
+                steps = [
+                    {
+                        "at_m_before": float(pos),
+                        "kmh": int(round(v_start - ((idx + 1) / n_pos) * max(0, v_start - v_end))),
+                        "cue": f"Habit-proof progressive strip band #{idx + 1}",
+                        "rationale": prog.get("reason", "Geometrically tightening spacing."),
+                        "progressive": True,
+                    }
+                    for idx, pos in enumerate(prog_pos)
+                ]
+            else:
+                steps = [
+                    {
+                        "at_m_before": st["distance_before_curve_m"],
+                        "kmh": st["target_speed_kmh"],
+                        "cue": st["prescribed_cue"],
+                        "rationale": st["rationale"],
+                    }
+                    for st in (lad_src.get("ladder") or [])
+                ]
             ladders.append(
                 {
                     "target_section": sec["id"],
@@ -370,6 +397,8 @@ def build_simulation_spec(
                     "panic_decel_mps2": lad_dry["panic_braking_decel_mps2"],
                     "stepped_decel_mps2": lad_wet["comfortable_decel_mps2"] if scenario["season"] == "monsoon" else lad_dry["comfortable_decel_mps2"],
                     "steps": steps,
+                    "progressive_enabled": use_prog,
+                    "progressive_positions_m": prog.get("positions_m_from_hazard", []) if prog.get("enabled") else [],
                     "hardware": lad_dry["hardware"],
                 }
             )
@@ -470,13 +499,73 @@ def build_simulation_spec(
 
     # Road users & village windows
     hour = int(scenario["hour"])
+    day_val = scenario.get("weekday")
     annotated_windows = [
-        {**w, "in_peak": int(w["start_hour"]) <= hour <= int(w["end_hour"])}
+        {**w, "in_peak": evaluate_village_window_advisory(day_val, hour, village_windows=[w])["in_peak"]}
         for w in village_windows
     ]
     aadt_val = conds.get("aadt") or sim_cfg.get("road_users", {}).get("default_aadt_by_class", {}).get(road.get("road_class") or "SH", 6500)
     aadt_tag = "Stated" if fields.get("aadt", {}).get("value") is not None else "Imputed"
     spawn_rate = max(4, min(45, round(float(aadt_val) / 600.0)))
+
+    gravel_stated = bool(
+        as_bool(fields.get("loose_gravel_or_mud_near_junction", {}).get("value"), False)
+        or as_bool(fields.get("agricultural_turnoffs", {}).get("value"), False)
+    )
+    gravel_cfg = ss_cfg.get("two_wheeler_gravel", {})
+    tw_thresh = float(gravel_cfg.get("two_wheeler_share_threshold", 0.25))
+    tw_share_val = float(conds.get("two_wheeler_share") or 0.0)
+    tw_gravel_active = bool(gravel_stated and tw_share_val > tw_thresh)
+    tw_gravel_fac = float(gravel_cfg.get("friction_factor", 0.70))
+
+    ani_corr = as_bool(fields.get("animal_crossing_corridor", {}).get("value"), False)
+    ani_type = twin.get("animal_crossing", {}).get("animal_type")
+    ani_items = (
+        [
+            {"at_m": round(sim_len_m * 0.34, 1), "animal_type": ani_type or "cattle", "side": "left"},
+            {"at_m": round(sim_len_m * 0.68, 1), "animal_type": ani_type or "cattle", "side": "right"},
+        ]
+        if ani_corr
+        else []
+    )
+    bus_audit = twin.get("bus_stop_audit") or {}
+    bus_active = bool(bus_audit.get("active"))
+    bus_target_sec = next((s for s in sections if s["type"] in ("curve", "village")), sections[0])
+    bus_cnt = int(bus_audit.get("bus_stop_count") or 1)
+    bus_items = (
+        [
+            {
+                "at_m": round(min(sim_len_m - 25, max(25, bus_target_sec["start_m"] + (i + 0.5) * 40)), 1),
+                "severity": bus_audit.get("severity", "Medium"),
+            }
+            for i in range(min(bus_cnt, 4))
+        ]
+        if bus_active
+        else []
+    )
+    gravel_items = (
+        [
+            {
+                "at_m": max(30, min(sim_len_m - 40, (j["at_m"] if junctions else max(40, bus_target_sec["start_m"] - 15)))),
+                "len_m": 32,
+            }
+            for j in (junctions[:2] if junctions else [None])
+        ]
+        if gravel_stated
+        else []
+    )
+    context_overlays = {
+        "placement_tag": "Illustrative",
+        "animal_crossing": {"active": ani_corr, "animal_type": ani_type, "items": ani_items},
+        "bus_stops": {"active": bus_active, "severity": bus_audit.get("severity", "None"), "items": bus_items},
+        "gravel_zones": {
+            "active": gravel_stated,
+            "friction_active": tw_gravel_active,
+            "two_wheeler_friction_factor": tw_gravel_fac,
+            "items": gravel_items,
+        },
+        "progressive_stagger": {"enabled": bool(scenario.get("progressive_layout"))},
+    }
 
     # Visibility & Physics blocks
     vis_cfg = sim_cfg.get("visibility_m", {})
@@ -577,9 +666,12 @@ def build_simulation_spec(
             "truck_rollover_lat_g": float(phys_cfg.get("truck_rollover_lat_g", 0.35)),
             "hfst_wet_friction_bonus": float(phys_cfg.get("hfst_wet_friction_bonus", 0.04)),
             "wet_defect_friction_penalty": float(phys_cfg.get("wet_defect_friction_penalty", 0.02)),
+            "two_wheeler_gravel_active": tw_gravel_active,
+            "two_wheeler_gravel_friction_factor": tw_gravel_fac,
             "lateral_limit_note": "skid when v^2/R - g*e > g*f",
             "tag": "Assumed",
         },
+        "context_overlays": context_overlays,
         "driver_profiles": sim_cfg.get("driver_profiles", {}),
         "enforcement_cfg": sim_cfg.get("enforcement", {}),
         "lighting_proposed": bool(scenario.get("lighting_proposed") or "street_lighting_village" in scenario.get("proposed_fixes", [])),

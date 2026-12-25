@@ -23,7 +23,15 @@ from engine.stud_planner import compute_stud_plan
 from engine.surface_rules import load_surface_config, recommend_surfaces
 from engine.utils import as_bool, as_float, as_int, is_missing
 from engine.validator import validate_and_clamp_twin_params
-from engine.vru_score import _get_vru_weights, compute_vru_score, load_local_village_windows
+from engine.vru_score import (
+    _get_vru_weights,
+    compute_vru_score,
+    evaluate_animal_crossing,
+    evaluate_bus_stop_audit,
+    evaluate_gravel_skid,
+    evaluate_slow_vehicle_conspicuity,
+    load_local_village_windows,
+)
 from ml.explain import fast_approx_explain_from_scaled
 from ml.features import BANNED_COLUMNS
 
@@ -90,9 +98,19 @@ def build_twin(
         "by_group": [],
         "reason_text": f"Risk score {scoring_result['risk_score']}/100.",
     }
+    off_grid_mode = as_bool(cleaned.get("off_grid_mode"), False)
     fixes = recommend_fixes(
-        cleaned, shap_info=reasons, risk_prob=scoring_result["risk_prob"], mode="dry", fixes_cfg=fixes_cfg
+        cleaned,
+        shap_info=reasons,
+        risk_prob=scoring_result["risk_prob"],
+        mode="dry",
+        fixes_cfg=fixes_cfg,
+        off_grid_only=off_grid_mode,
     )
+    animal_crossing = evaluate_animal_crossing(cleaned, ss_cfg=ss_cfg)
+    bus_stop_audit = evaluate_bus_stop_audit(cleaned)
+    gravel_skid = evaluate_gravel_skid(cleaned, ss_cfg=ss_cfg)
+    slow_vehicle_conspicuity = evaluate_slow_vehicle_conspicuity(cleaned, fixes)
     if reasons.get("top_positive") and fixes.get("default_bundle", {}).get("fix_names"):
         reasons["reason_text"] = format_shap_reason(
             scoring_result["risk_score"], reasons["top_positive"], fixes["default_bundle"]["fix_names"]
@@ -250,6 +268,15 @@ def build_twin(
         "glare_blindcrest": glare,
         "fog_dust": fogdust,
         "irc64": irc64,
+        "animal_crossing": animal_crossing,
+        "bus_stop_audit": bus_stop_audit,
+        "gravel_skid": gravel_skid,
+        "slow_vehicle_conspicuity": slow_vehicle_conspicuity,
+        "off_grid": {
+            "enabled": off_grid_mode,
+            "excluded": fixes.get("excluded_off_grid", []),
+            "tag": "Stated" if "off_grid_mode" in raw else "Assumed",
+        },
         "costs": {
             "recommended_bundle_inr": fixes.get("default_bundle", {}).get("total_cost_inr", 0),
             "stud_solar_inr": stud_plan.get("solar_total_cost_inr", 0),

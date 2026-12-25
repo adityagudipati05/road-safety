@@ -339,6 +339,77 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
     elif re.search(r"\b(no\s+enforcement|unenforced)\b", low):
         _add_field(fields, "enforcement_type", "none", "Stated", re.search(r"\b(no\s+enforcement|unenforced)\b", low).group(0))
 
+    # 9c. Context overlays (F3–F7: off-grid, animal crossings, bus stops, loose gravel, villages)
+    m_off = re.search(r"\b(off[- ]?grid|no\s+power\s+and\s+no\s+network|no\s+grid\s+power|zero\s+grid)\b", low)
+    if m_off:
+        _add_field(fields, "off_grid_mode", True, "Stated", m_off.group(0))
+
+    m_ani = re.search(
+        r"\b(?:stray\s+(?:cattle|cows?|livestock|animals?|dogs?|nilgai)|"
+        r"(?:cattle|cows?|nilgai|wildlife|animals?|livestock|stray\s+animals?)\s+crossing|"
+        r"animal\s+crossing\s+corridor)\b",
+        low,
+    )
+    if m_ani:
+        _add_field(fields, "animal_crossing_corridor", True, "Stated", m_ani.group(0))
+        if re.search(r"\b(cattle|cows?|bulls?|buffalo(?:es)?|livestock)\b", low):
+            _add_field(fields, "animal_type", "cattle", "Stated", re.search(r"\b(cattle|cows?|bulls?|buffalo(?:es)?|livestock)\b", low).group(0))
+        elif re.search(r"\bnilgai\b", low):
+            _add_field(fields, "animal_type", "nilgai", "Stated", "nilgai")
+        elif re.search(r"\bdogs?\b", low):
+            _add_field(fields, "animal_type", "dog", "Stated", re.search(r"\bdogs?\b", low).group(0))
+        else:
+            _add_field(fields, "animal_type", "other", "Inferred", m_ani.group(0))
+
+    m_bus_lane = re.search(
+        r"\b(?:informal\s+bus\s+stops?|unmarked\s+bus\s+stops?|bus\s+stops?\s+in\s+(?:the\s+)?(?:travel\s+)?lane|"
+        r"bus\s+stops?\s+on\s+(?:a\s+|the\s+)?(?:curve|bend|crest|blind\s+crest))\b",
+        low,
+    )
+    if m_bus_lane:
+        _add_field(fields, "informal_bus_stop_in_lane", True, "Stated", m_bus_lane.group(0))
+    m_bus_curve = re.search(
+        r"\b(?:bus\s+stops?\s+(?:right\s+|directly\s+)?on\s+(?:a\s+|the\s+)?(?:curve|bend|crest|blind\s+crest)|"
+        r"(?:curve|bend|crest)\s+bus\s+stops?)\b",
+        low,
+    )
+    if m_bus_curve:
+        _add_field(fields, "bus_stop_on_curve_or_crest", True, "Stated", m_bus_curve.group(0))
+    m_bus_cnt = re.search(
+        r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:informal\s+|unmarked\s+)?bus\s+stops?\b",
+        low,
+    )
+    if m_bus_cnt:
+        raw_cnt = m_bus_cnt.group(1)
+        cnt_val = int(raw_cnt) if raw_cnt.isdigit() else NUMBER_WORDS.get(raw_cnt, 1)
+        if cnt_val >= 1:
+            _add_field(fields, "bus_stop_count", cnt_val, "Stated", m_bus_cnt.group(0))
+
+    m_gravel = re.search(
+        r"\b(?:loose\s+gravel(?:\s+or\s+mud)?(?:\s+near\s+junctions?)?|"
+        r"gravel\s+(?:spill|on\s+(?:the\s+)?(?:curve|bend|road)|near\s+junctions?)|"
+        r"mud\s+(?:on\s+road|near\s+junctions?))\b",
+        low,
+    )
+    if m_gravel:
+        _add_field(fields, "loose_gravel_or_mud_near_junction", True, "Stated", m_gravel.group(0))
+    m_agri = re.search(
+        r"\b(?:agricultural\s+turn[- ]?offs?|farm\s+turn[- ]?offs?|tractor\s+turn[- ]?offs?)\b",
+        low,
+    )
+    if m_agri:
+        _add_field(fields, "agricultural_turnoffs", True, "Stated", m_agri.group(0))
+
+    m_vcount = re.search(
+        r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+villages?\b",
+        low,
+    )
+    if m_vcount:
+        raw_vc = m_vcount.group(1)
+        vc_val = int(raw_vc) if raw_vc.isdigit() else NUMBER_WORDS.get(raw_vc, 1)
+        if vc_val >= 1:
+            _add_field(fields, "village_count", vc_val, "Stated", m_vcount.group(0))
+
     # 10. Traffic shares, AADT & vague hints ("lots of trucks", "tractors")
     m_hv = re.search(r"(\d+)\s*%\s*(?:trucks?|heavy\s+vehicles?|buses)", low)
     if m_hv:
@@ -354,7 +425,10 @@ def parse_road_text(text: str, pending_field: str | None = None) -> Dict[str, An
         if 0 <= tw_pct <= 95:
             _add_field(fields, "two_wheeler_share", round(tw_pct / 100.0, 3), "Stated", m_tw_share.group(0).strip())
 
-    if re.search(r"\b(tractors?|bullock\s+carts?|slow\s+vehicles?)\b", low):
+    m_sv = re.search(r"(\d+)\s*%\s*(?:slow\s+vehicles?|tractors?|bullock\s+carts?)", low)
+    if m_sv:
+        _add_field(fields, "slow_vehicle_share", round(float(m_sv.group(1)) / 100.0, 3), "Stated", m_sv.group(0))
+    elif re.search(r"\b(tractors?|bullock\s+carts?|slow\s+vehicles?)\b", low):
         hints["slow_vehicle_share"] = re.search(r"\b(tractors?|bullock\s+carts?|slow\s+vehicles?)\b", low).group(0)
 
     m_aadt = re.search(r"(\d[\d,]{2,7})\s*(?:vehicles?\s*(?:/|per)\s*day|aadt|vpd)\b", low)

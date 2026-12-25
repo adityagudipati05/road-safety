@@ -116,3 +116,19 @@ features:
     name: "Simulation controls & accessibility"
     spec_path: "controls"
     testid: "sim-F30-controls"
+  - id: F31
+    name: "Animal crossing corridor overlay (night, illustrative)"
+    spec_path: "context_overlays.animal_crossing"
+    testid: "sim-F31-animal"
+  - id: F32
+    name: "Informal bus stop marker on curve/crest (illustrative)"
+    spec_path: "context_overlays.bus_stops"
+    testid: "sim-F32-busstop"
+  - id: F33
+    name: "Two-wheeler loose gravel zone overlay & reduced friction"
+    spec_path: "context_overlays.gravel_zones"
+    testid: "sim-F33-gravel"
+  - id: F34
+    name: "Habit-proof progressive stagger approach strips"
+    spec_path: "context_overlays.progressive_stagger"
+    testid: "sim-F34-stagger"

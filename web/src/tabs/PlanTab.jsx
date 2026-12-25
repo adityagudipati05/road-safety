@@ -13,6 +13,7 @@ export function PlanTab({ embedded = false }) {
   const [edits, setEdits] = useState(null);
   const [wiResult, setWiResult] = useState(null);
   const [budgetInput, setBudgetInput] = useState(500000);
+  const [rankByLifecycle, setRankByLifecycle] = useState(false);
   const [budgetData, setBudgetData] = useState(null);
   const [budgetLoading, setBudgetLoading] = useState(false);
 
@@ -66,7 +67,12 @@ export function PlanTab({ embedded = false }) {
     setBudgetLoading(true);
     const t = setTimeout(() => {
       api
-        .runSessionBudget(sessionId, { budget_inr: Math.max(10000, Number(budgetInput) || 500000), focus: 'overall', mode })
+        .runSessionBudget(sessionId, {
+          budget_inr: Math.max(10000, Number(budgetInput) || 500000),
+          focus: 'overall',
+          mode,
+          rank_by_lifecycle: rankByLifecycle,
+        })
         .then((res) => {
           if (alive) {
             setBudgetData(res);
@@ -79,7 +85,7 @@ export function PlanTab({ embedded = false }) {
       alive = false;
       clearTimeout(t);
     };
-  }, [sessionId, scored, budgetInput, mode]);
+  }, [sessionId, scored, budgetInput, mode, rankByLifecycle]);
 
   if (!activeCaseId || !scored) {
     return (
@@ -261,6 +267,17 @@ export function PlanTab({ embedded = false }) {
                   {formatINR(preset)}
                 </button>
               ))}
+              <button
+                type="button"
+                data-testid="plan-lifecycle-rank-toggle"
+                onClick={() => setRankByLifecycle((v) => !v)}
+                aria-pressed={rankByLifecycle}
+                className={`rounded-lg border px-2 py-1 font-medium ${
+                  rankByLifecycle ? 'border-gold bg-gold-soft text-gold-ink' : 'border-borderStrong text-textSecondary'
+                }`}
+              >
+                Rank by life-cycle value
+              </button>
             </div>
           </div>
 
@@ -296,6 +313,7 @@ export function PlanTab({ embedded = false }) {
                       <th className="py-2 pr-3">Stretch</th>
                       <th className="py-2 pr-3">Selected Package</th>
                       <th className="py-2 pr-3 text-right">Cost (₹)</th>
+                      <th className="py-2 pr-3 text-right">Annualised / yr</th>
                       <th className="py-2 pr-3 text-right">FS Avoided / yr</th>
                       <th className="py-2 text-right">Export</th>
                     </tr>
@@ -306,6 +324,9 @@ export function PlanTab({ embedded = false }) {
                         <td className="py-2 pr-3 font-semibold text-textPrimary">{s.display_name}</td>
                         <td className="py-2 pr-3 text-gold-ink">{(s.fix_names || []).join(' + ')}</td>
                         <td className="num-tabular py-2 pr-3 text-right font-semibold">{formatINR(s.cost_inr)}</td>
+                        <td className="num-tabular py-2 pr-3 text-right text-textSecondary">
+                          {s.annualised_cost_inr != null ? `${formatINR(s.annualised_cost_inr)}/yr` : '--'}
+                        </td>
                         <td className="num-tabular py-2 pr-3 text-right font-semibold text-tealSafe-ink">-{s.expected_fs_avoided_yr} FS/yr</td>
                         <td className="py-2 text-right">
                           <a
@@ -322,6 +343,33 @@ export function PlanTab({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
+
+              {(budgetData.vehicle_side_items || []).length > 0 && (
+                <div data-testid="budget-vehicle-side-section" className="rounded-lg border border-gold-line bg-gold-soft p-3 text-caption">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-gold-ink">Vehicle-Side Conspicuity Kits</span>
+                    <TagChip tag="Suggested" />
+                  </div>
+                  <div className="mt-1.5 space-y-1.5">
+                    {budgetData.vehicle_side_items.map((vs) => (
+                      <div key={vs.stretch_id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-borderTone bg-panel px-2.5 py-1.5">
+                        <div>
+                          <span className="font-semibold text-textPrimary">{vs.name}</span>{' '}
+                          <span className="rounded bg-panelInset px-1.5 py-0.5 text-[11px] text-gold-ink">{vs.label}</span>
+                          <div className="text-textSecondary">{vs.display_name}</div>
+                        </div>
+                        <div className="text-right font-semibold">
+                          {vs.cost_inr != null ? (
+                            <span className="num-tabular text-gold-ink">{formatINR(vs.cost_inr)}</span>
+                          ) : (
+                            <span className="text-redDanger-ink">Needs input: village count</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>

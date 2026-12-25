@@ -51,6 +51,7 @@ class VillageWindow(BaseModel):
     start_hour: int = Field(..., ge=0, le=23)
     end_hour: int = Field(..., ge=0, le=23)
     suggested_speed_kmh: int = Field(..., ge=20, le=80)
+    days: Optional[List[str]] = None
 
 
 class LocalOverridesPayload(BaseModel):

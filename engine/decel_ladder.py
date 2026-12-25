@@ -30,6 +30,97 @@ def compute_decel_distance_m(
     }
 
 
+def _build_progressive_layout(
+    zone_total_m: float,
+    target_safe_speed_kmh: float,
+    drop: float,
+    ladder_cfg: Dict[str, Any],
+    base_hardware_cost: float,
+) -> Dict[str, Any]:
+    """Build geometric anti-complacency staggered spacing layout from safespeed.yaml."""
+    prog_cfg = ladder_cfg.get("progressive_stagger", {})
+    ratio = float(prog_cfg.get("ratio", 0.72))
+    min_sp_cfg = float(prog_cfg.get("min_spacing_m", 12.0))
+    max_sp_cfg = float(prog_cfg.get("max_spacing_m", 60.0))
+    n_bands = max(2, int(prog_cfg.get("bands", 4)))
+    perc_min_s = float(prog_cfg.get("perception_min_time_s", 0.75))
+    chevron_near_ratio = float(prog_cfg.get("chevron_extra_near_ratio", 0.70))
+    delta_pct = float(prog_cfg.get("material_cost_delta_pct", 12.0))
+
+    v2_ms = max(float(target_safe_speed_kmh) / 3.6, 1.0)
+    min_perc_dist = round(v2_ms * perc_min_s, 1)
+    effective_min_sp = max(min_sp_cfg, min_perc_dist)
+
+    if drop <= 5 or zone_total_m <= 0:
+        return {
+            "enabled": False,
+            "positions_m_from_hazard": [],
+            "band_spacings_m": [],
+            "chevron_positions_m_from_hazard": [],
+            "count": 0,
+            "chevron_count": 0,
+            "final_spacing_m": 0.0,
+            "final_perception_time_s": 0.0,
+            "perception_min_time_s": perc_min_s,
+            "perception_ok": True,
+            "material_cost_delta_inr": 0,
+            "material_cost_delta_pct": 0.0,
+            "reason": "No deceleration staggering needed (speed drop <= 5 km/h).",
+            "tag": str(prog_cfg.get("tag", "Assumed")),
+            "citation": str(prog_cfg.get("citation", "Assumed placeholder")),
+        }
+
+    # Build decreasing geometric gaps from far -> near, scaled to fit inside zone_total_m
+    raw_gaps = [max(effective_min_sp, min(max_sp_cfg, max_sp_cfg * (ratio ** i))) for i in range(n_bands)]
+    total_raw = sum(raw_gaps)
+    scale = min(1.0, (zone_total_m * 0.9) / max(total_raw, 1.0)) if total_raw > zone_total_m else 1.0
+    gaps = [round(max(effective_min_sp, g * scale), 1) for g in raw_gaps]
+    # Enforce non-increasing spacing moving toward the hazard
+    for idx in range(1, len(gaps)):
+        if gaps[idx] > gaps[idx - 1]:
+            gaps[idx] = gaps[idx - 1]
+
+    # Convert gaps to positions (m from hazard, descending toward 0) starting near zone_total_m or cumulative span
+    span_sum = sum(gaps)
+    anchor = max(min(zone_total_m, span_sum + effective_min_sp), span_sum + effective_min_sp * 0.5)
+    positions: List[float] = []
+    cur_pos = min(zone_total_m, anchor)
+    for g in gaps:
+        positions.append(round(max(effective_min_sp * 0.5, cur_pos), 1))
+        cur_pos -= g
+    positions.append(round(max(effective_min_sp, cur_pos), 1))
+    # Deduplicate / keep strictly decreasing positive distances
+    clean_pos: List[float] = []
+    for p in positions:
+        if not clean_pos or p < clean_pos[-1] - 0.5:
+            clean_pos.append(p)
+
+    # Geometric chevron positions closer near curve entry
+    chev_pos = [round(p * chevron_near_ratio, 1) for p in clean_pos]
+    final_sp = round(clean_pos[-1] if len(clean_pos) == 1 else (clean_pos[-2] - clean_pos[-1]), 1)
+    perc_time_s = round(final_sp / v2_ms, 2)
+    perc_ok = perc_time_s >= perc_min_s
+    cost_delta_inr = int(round(base_hardware_cost * (delta_pct / 100.0)))
+
+    return {
+        "enabled": True,
+        "positions_m_from_hazard": clean_pos,
+        "band_spacings_m": gaps,
+        "chevron_positions_m_from_hazard": chev_pos,
+        "count": len(clean_pos),
+        "chevron_count": len(chev_pos),
+        "final_spacing_m": final_sp,
+        "final_perception_time_s": perc_time_s,
+        "perception_min_time_s": perc_min_s,
+        "perception_ok": perc_ok,
+        "material_cost_delta_inr": cost_delta_inr,
+        "material_cost_delta_pct": delta_pct,
+        "reason": str(prog_cfg.get("reason", "Tightening spacing increases perceived speed near hazard.")),
+        "tag": str(prog_cfg.get("tag", "Assumed")),
+        "citation": str(prog_cfg.get("citation", "Assumed placeholder")),
+    }
+
+
 def build_speed_step_ladder(
     approach_speed_kmh: float,
     target_safe_speed_kmh: float,
@@ -134,6 +225,14 @@ def build_speed_step_ladder(
         + transition_studs * float(cfg["stud_planner"]["solar_unit_cost_inr"])
     )
 
+    progressive_layout = _build_progressive_layout(
+        zone_total_m=zone_total_m,
+        target_safe_speed_kmh=v2,
+        drop=drop,
+        ladder_cfg=ladder_cfg,
+        base_hardware_cost=hardware_cost,
+    )
+
     return {
         "approach_speed_kmh": int(round(v1)),
         "target_safe_speed_kmh": int(round(v2)),
@@ -148,6 +247,7 @@ def build_speed_step_ladder(
         "panic_braking_decel_mps2": panic_a,
         "panic_risk": panic_a >= float(cfg["deceleration_mps2"]["panic_min"]),
         "ladder": ladder,
+        "progressive_layout": progressive_layout,
         "hardware": {
             "sign_plates": sign_plates,
             "rumble_strip_sets": rumble_sets,

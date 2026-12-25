@@ -41,7 +41,7 @@ tabs:
       - length_km
       - curve_or_straight
       - street_lit
-    soft: [min_curve_radius_m, blind_crest, fog_dust_corridor, night_crashes, posted_speed_limit_kmh]
+    soft: [min_curve_radius_m, blind_crest, fog_dust_corridor, night_crashes, posted_speed_limit_kmh, animal_crossing_corridor, animal_type]
     ask_prompt: "To plan night visibility, tell me the stretch length (km), whether it is curved or straight, and whether street lights exist."
     covers_features: ["night_visibility_planner", "stopping_distance_bar", "glare_blindcrest", "fog_dust_mode"]
 
@@ -51,7 +51,7 @@ tabs:
     hard:
       - posted_speed_limit_kmh
       - radius_or_straight
-    soft: [superelevation_pct, max_gradient_pct, village_crossing, school_or_market_nearby]
+    soft: [superelevation_pct, max_gradient_pct, village_crossing, school_or_market_nearby, bus_stop_on_curve_or_crest, loose_gravel_or_mud_near_junction, agricultural_turnoffs]
     ask_prompt: "To check safe speed and the deceleration ladder, tell me the posted speed limit and the curve radius (or confirm it is all straight)."
     covers_features: ["safe_speed_check", "decel_ladder", "vehicle_switch", "village_crossing_alert"]
 
@@ -73,7 +73,7 @@ tabs:
       - terrain
       - lane_or_width
       - length_km
-    soft: [has_chevrons, has_solar_studs, has_rumble_strips, has_speed_signs, night_crashes, wet_crashes]
+    soft: [has_chevrons, has_solar_studs, has_rumble_strips, has_speed_signs, night_crashes, wet_crashes, off_grid_mode, animal_crossing_corridor, informal_bus_stop_in_lane, bus_stop_count, loose_gravel_or_mud_near_junction, agricultural_turnoffs, village_count]
     ask_prompt: "Complete the core road details (class, terrain, lane/width, length, speed limit) to unlock cause-matched fixes and work orders."
     covers_features: ["fix_recommender", "work_order"]
 
@@ -92,7 +92,7 @@ tabs:
     hard:
       - village_or_school_known
       - vru_exposure_known
-    soft: [shoulder_paved, street_lit, slow_vehicle_share, pedestrian_crashes, two_wheeler_crashes]
+    soft: [shoulder_paved, street_lit, slow_vehicle_share, pedestrian_crashes, two_wheeler_crashes, animal_crossing_corridor, animal_type, informal_bus_stop_in_lane]
     ask_prompt: "To score VRU conflict, confirm whether there is a village/school crossing and share two-wheeler or pedestrian activity."
     covers_features: ["vru_score", "village_crossing_alert"]
 
@@ -118,7 +118,7 @@ tabs:
       - terrain
       - lane_or_width
       - length_km
-    soft: [budget_inr]
+    soft: [budget_inr, village_count]
     ask_prompt: "Describe at least one complete stretch (class, terrain, lane/width, length, speed limit) to optimize safety budgets."
     covers_features: ["budget_planner"]
 
@@ -128,7 +128,7 @@ tabs:
     hard:
       - posted_speed_limit_kmh
       - radius_or_straight
-    soft: [street_lit, village_crossing, has_solar_studs, has_chevrons, has_rumble_strips, has_speed_signs]
+    soft: [street_lit, village_crossing, has_solar_studs, has_chevrons, has_rumble_strips, has_speed_signs, animal_crossing_corridor, informal_bus_stop_in_lane, bus_stop_on_curve_or_crest, loose_gravel_or_mud_near_junction]
     ask_prompt: "Provide the posted speed limit and curve radius (or confirm all straight) to run the live drive simulation."
     covers_features: ["drive_simulation"]
 

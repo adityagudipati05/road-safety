@@ -115,6 +115,8 @@ def run_reference_simulation(
         f_eff += float(phys.get("hfst_wet_friction_bonus", 0.04)) if wet else 0.01
     if (spec.get("defects", {}).get("potholes_per_km") or 0) >= 4 and wet and not flags["patched"]:
         f_eff = max(0.06, f_eff - float(phys.get("wet_defect_friction_penalty", 0.02)))
+    if scenario.get("vehicle") == "two_wheeler" and phys.get("two_wheeler_gravel_active"):
+        f_eff = max(0.06, f_eff * float(phys.get("two_wheeler_gravel_friction_factor", 0.70)))
 
     comfort_a = float(phys["decel_mps2"]["wet"] if wet else phys["decel_mps2"]["dry"])
     is_night = int(scenario.get("hour", 12)) >= 18 or int(scenario.get("hour", 12)) < 6
